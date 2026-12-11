@@ -9,6 +9,7 @@ dependencies = [
   "pydantic>=2.9",
   "pydantic-settings>=2.6",
   "degeneric-schemas",
+  "playwright>=1.48",
 ]
 
 [build-system]

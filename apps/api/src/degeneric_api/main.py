@@ -1,30 +1,44 @@
 """FastAPI application factory."""
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from degeneric_api.api.routes import health
+from degeneric_api.api.routes import health, ingestion
 from degeneric_api.config import Settings, get_settings
 from degeneric_api.core.errors import register_exception_handlers
 from degeneric_api.core.logging import setup_logging
 from degeneric_api.core.middleware import RequestContextMiddleware
+from degeneric_api.ingestion.service import IngestionService
 
 logger = logging.getLogger(__name__)
 
 DESCRIPTION = """\
 Degeneric analyses a website's design and returns evidence-backed findings.
 
-Phase 1 exposes service metadata only. Website ingestion, rendering and the
-design analysis engine are not implemented yet.
+Phase 2 renders a public website at desktop and mobile sizes and returns
+metadata, screenshots, structure and computed styles. Design judgement and
+recommendations are not implemented yet.
 """
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build the app. Tests call this with their own settings."""
+def create_app(
+    settings: Settings | None = None,
+    ingestion_service: IngestionService | None = None,
+) -> FastAPI:
+    """Build the app. Tests call this with their own settings and service."""
     current = settings or get_settings()
     setup_logging(current.log_level)
+    service = ingestion_service or IngestionService(current)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        # Tests may pass a service with its own lifetime; shutdown is idempotent.
+        service.shutdown()
 
     app = FastAPI(
         title=current.app_name,
@@ -32,8 +46,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description=DESCRIPTION,
         docs_url=None if current.is_production else "/docs",
         redoc_url=None,
+        lifespan=lifespan,
     )
     app.state.settings = current
+    app.state.ingestion_service = service
     # One settings object for the process, including the instance built for
     # tests: routes that depend on settings get this object.
     app.dependency_overrides[get_settings] = lambda: current
@@ -50,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(app)
 
     app.include_router(health.router)
+    app.include_router(ingestion.router)
 
     logger.info("app_started", extra={"extra_fields": {"version": current.version}})
     return app

@@ -2,18 +2,22 @@ const STAGES = [
   {
     label: "Capture",
     body: "Render the page in a real browser at desktop and mobile sizes.",
+    live: true,
   },
   {
     label: "Measure",
-    body: "Read the DOM, CSS and pixels: type scale, spacing, contrast, alignment.",
+    body: "Read the DOM and CSS: type scale, spacing, colour, layout.",
+    live: true,
   },
   {
     label: "Judge",
     body: "Weigh each measurement against the site's purpose, not a fixed ideal.",
+    live: false,
   },
   {
     label: "Report",
     body: "Keep only findings that cite evidence. Rank them by impact and effort.",
+    live: false,
   },
 ];
 
@@ -38,9 +42,11 @@ export function StageList() {
     <section className="mt-24">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-muted">
-          How it will work
+          How it works
         </h2>
-        <p className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-muted">Four stages</p>
+        <p className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-muted">
+          Capture and measure are live
+        </p>
       </div>
       <Rule />
       <ol className="grid gap-x-10 sm:grid-cols-2 lg:grid-cols-4">
@@ -49,7 +55,18 @@ export function StageList() {
             <p className="font-mono text-[0.65rem] tracking-[0.18em] text-accent">
               {String(index + 1).padStart(2, "0")}
             </p>
-            <h3 className="mt-2 text-lg text-ink">{stage.label}</h3>
+            <div className="mt-2 flex items-baseline justify-between gap-3">
+              <h3 className="text-lg text-ink">{stage.label}</h3>
+              <span
+                className={
+                  stage.live
+                    ? "font-mono text-[0.6rem] uppercase tracking-[0.18em] text-accent"
+                    : "font-mono text-[0.6rem] uppercase tracking-[0.18em] text-muted"
+                }
+              >
+                {stage.live ? "Live" : "Next"}
+              </span>
+            </div>
             <p className="mt-1 text-sm leading-relaxed text-ink-soft">{stage.body}</p>
           </li>
         ))}

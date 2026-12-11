@@ -1,0 +1,331 @@
+/**
+ * Typed client for the Degeneric ingestion API.
+ *
+ * Shapes mirror `packages/schemas/src/degeneric_schemas/ingestion.py`.
+ * Only the fields the interface reads are typed here; the API sends more.
+ */
+
+/**
+ * Empty base means the app proxy: Next forwards /api to the FastAPI service,
+ * so the browser stays same-origin. Set NEXT_PUBLIC_API_BASE_URL only when the
+ * API is served from another host.
+ */
+export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/+$/, "");
+
+export type IngestionStatus = "queued" | "processing" | "completed" | "failed";
+
+export interface ErrorInfo {
+  code: string;
+  message: string;
+  details?: unknown;
+}
+
+export interface IngestionStatusResponse {
+  id: string;
+  status: IngestionStatus;
+  progress: number;
+  message: string;
+  original_url: string;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  error: ErrorInfo | null;
+  result_url: string | null;
+}
+
+export interface DocumentSize {
+  width: number;
+  height: number;
+}
+
+export interface ElementBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PageElement {
+  role: string;
+  selector: string;
+  tag: string;
+  text: string | null;
+  box: ElementBox;
+  heading_level?: number | null;
+  href?: string | null;
+  src?: string | null;
+  alt?: string | null;
+}
+
+export interface RepeatedGroup {
+  signature: string;
+  role: string;
+  count: number;
+  selector: string;
+  sample_text: string | null;
+}
+
+export interface StructureExtraction {
+  sections: PageElement[];
+  landmarks: PageElement[];
+  hero: PageElement | null;
+  headings: PageElement[];
+  paragraphs: PageElement[];
+  buttons: PageElement[];
+  links: PageElement[];
+  images: PageElement[];
+  forms: PageElement[];
+  repeated_groups: RepeatedGroup[];
+  counts: Record<string, number>;
+  heading_outline: number[];
+}
+
+export interface TypographyStyle {
+  role: string;
+  font_family: string;
+  font_size_px: number;
+  font_weight: number;
+  line_height_px: number | null;
+  color: string;
+  element_count: number;
+}
+
+export interface HeadingType {
+  level: number;
+  font_family: string;
+  font_size_px: number;
+  font_weight: number;
+  line_height_px: number | null;
+  color: string;
+}
+
+export interface FontFamilyUsage {
+  family: string;
+  element_count: number;
+}
+
+export interface TypographyExtraction {
+  styles: TypographyStyle[];
+  families: FontFamilyUsage[];
+  sizes_px: number[];
+  headings: HeadingType[];
+  body_text_px: number | null;
+  body_line_height_px: number | null;
+}
+
+export interface ColorUsage {
+  value: string;
+  role: "text" | "background" | "border" | "accent";
+  element_count: number;
+}
+
+export interface ColorExtraction {
+  palette: ColorUsage[];
+  text: ColorUsage[];
+  background: ColorUsage[];
+  border: ColorUsage[];
+  accent: ColorUsage[];
+}
+
+export interface LayoutSample {
+  role: string;
+  width_px: number;
+  height_px: number;
+}
+
+export interface SpacingValue {
+  value_px: number;
+  count: number;
+}
+
+export interface LayoutExtraction {
+  samples: LayoutSample[];
+  spacing_values: SpacingValue[];
+  radii_px: number[];
+  container_widths_px: number[];
+  max_content_width_px: number | null;
+}
+
+export interface ImageAsset {
+  url: string;
+  alt: string | null;
+  rendered_width: number;
+  rendered_height: number;
+  natural_width: number | null;
+  natural_height: number | null;
+  format: string | null;
+}
+
+export interface AssetExtraction {
+  images: ImageAsset[];
+  background_images: { url: string; selector: string }[];
+}
+
+export interface SiteStyles {
+  typography: TypographyExtraction;
+  colors: ColorExtraction;
+  layout: LayoutExtraction;
+  assets: AssetExtraction;
+}
+
+export interface DomStats {
+  element_count: number;
+  max_depth: number;
+  text_length: number;
+  document: DocumentSize;
+  viewport: DocumentSize;
+  has_horizontal_overflow: boolean;
+}
+
+export interface CaptureInfo {
+  viewport: { name: string; width: number; height: number };
+  screenshot_url: string | null;
+  image_width: number;
+  image_height: number;
+  full_page: boolean;
+  truncated: boolean;
+  document: DocumentSize;
+  http_status: number | null;
+  final_url: string;
+  captured_at: string;
+}
+
+export interface WebsiteMetadata {
+  original_url: string;
+  final_url: string;
+  canonical_url: string | null;
+  title: string | null;
+  description: string | null;
+  language: string | null;
+  charset: string | null;
+  favicon_url: string | null;
+  viewport_meta: string | null;
+  http_status: number | null;
+  redirect_count: number;
+  document: DocumentSize;
+  captured_at: string;
+}
+
+export interface RenderingInfo {
+  engine: string;
+  engine_version: string | null;
+  user_agent: string | null;
+  redirect_count: number;
+  duration_ms: number;
+  requested_at: string;
+  completed_at: string;
+}
+
+export interface IngestionResult {
+  id: string;
+  status: "completed";
+  website: WebsiteMetadata;
+  captures: Record<string, CaptureInfo>;
+  structure: Record<string, StructureExtraction>;
+  styles: Record<string, SiteStyles>;
+  dom: Record<string, DomStats>;
+  rendering: RenderingInfo;
+  completed_at: string;
+}
+
+/** A failed API call with the server's stable error code. */
+export class ApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+
+  constructor(code: string, status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(
+      "NETWORK_ERROR",
+      0,
+      "Cannot reach the analysis server. Start the API and try again.",
+    );
+  }
+
+  const text = await response.text();
+  let payload: unknown = null;
+  if (text.length > 0) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = null;
+    }
+  }
+
+  if (!response.ok) {
+    const envelope = payload as { error?: ErrorInfo } | null;
+    const code = envelope?.error?.code ?? `HTTP_${response.status}`;
+    throw new ApiError(
+      code,
+      response.status,
+      envelope?.error?.message ?? "The request failed.",
+    );
+  }
+
+  return payload as T;
+}
+
+export function startIngestion(url: string): Promise<IngestionStatusResponse> {
+  return request<IngestionStatusResponse>("/api/v1/ingestions", {
+    method: "POST",
+    body: JSON.stringify({ url }),
+  });
+}
+
+export function getIngestionStatus(id: string): Promise<IngestionStatusResponse> {
+  return request<IngestionStatusResponse>(`/api/v1/ingestions/${encodeURIComponent(id)}`);
+}
+
+export function getIngestionResult(id: string): Promise<IngestionResult> {
+  return request<IngestionResult>(`/api/v1/ingestions/${encodeURIComponent(id)}/result`);
+}
+
+/** Turn an API-relative screenshot path into a full URL. */
+export function artifactUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+/** Short message for a server error code. */
+export function errorMessage(code: string, fallback?: string): string {
+  switch (code) {
+    case "NETWORK_ERROR":
+      return "Cannot reach the analysis server. Start the API and try again.";
+    case "TARGET_BLOCKED":
+      return "That address points to a private or internal network. Only public websites can be analysed.";
+    case "UNSUPPORTED_INPUT":
+      return "Only public http and https addresses on the standard ports are supported.";
+    case "TARGET_UNREACHABLE":
+      return "The site could not be reached. Check the address and try again.";
+    case "TARGET_TIMEOUT":
+      return "The site took too long to render. Try a lighter page.";
+    case "RENDER_FAILED":
+      return "The browser could not capture the page. Try again.";
+    case "VALIDATION_FAILED":
+      return "That address was rejected. Check it and try again.";
+    case "NOT_FOUND":
+      return "That capture has expired. Start a new analysis.";
+    case "INGESTION_NOT_READY":
+      return "The capture is not ready yet.";
+    case "INGESTION_FAILED":
+      return "The capture failed.";
+    default:
+      return fallback && fallback.length > 0 ? fallback : "Something went wrong. Try again.";
+  }
+}

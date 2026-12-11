@@ -20,16 +20,17 @@ Degeneric answers with evidence, not with an opinion.
 
 ## Current status
 
-**Phase 1 — Foundation.** Complete.
+**Phase 2 — Website ingestion and capture.** Complete.
 
 What works today:
 
 - A landing page that explains the product and takes a website address.
-- A URL check in the browser and a preview of the report shape (no analysis runs).
-- An API with a health endpoint, typed settings, JSON logging and one error format.
-- Shared data contracts for a request, website metadata, findings, recommendations and a report.
+- A real browser capture at desktop 1440×900 and mobile 390×844.
+- Full-page screenshots, page metadata, structure, typography, colour, layout, imagery and DOM counts.
+- Live progress, cancel, error states and a results report you can download as JSON.
+- SSRF protection: DNS checks, private and metadata address blocking, redirect re-checks and host pinning.
 
-What is not built yet: website crawling, rendering, screenshots, the analysis engine and any AI model call.
+What is not built yet: design scoring, findings, recommendations and any AI model call.
 
 ## Repository layout
 
@@ -96,6 +97,12 @@ Then open:
 - API health: http://127.0.0.1:8000/health
 - API docs: http://127.0.0.1:8000/docs
 
+The browser capture needs Chromium once per machine:
+
+```bash
+uv run playwright install chromium
+```
+
 ## Checks
 
 ```bash
@@ -108,6 +115,11 @@ bun run typecheck:web
 bun run test:web
 bun run build:web
 ```
+
+In development the web app forwards `/api` to `http://127.0.0.1:8000`
+(`API_PROXY_TARGET`). The browser stays same-origin, so CORS and private-network
+prompts do not apply. Set `NEXT_PUBLIC_API_BASE_URL` only when the browser must
+call the API on another host.
 
 ## Evaluation dimensions
 
@@ -143,7 +155,7 @@ bun run build:web
 ## Roadmap
 
 - [x] Phase 1 — Foundation.
-- [ ] Phase 2 — Website ingestion and rendering.
+- [x] Phase 2 — Website ingestion and rendering.
 - [ ] Phase 3 — Design analysis engine.
 - [ ] Phase 4 — Design intelligence and recommendations.
 - [ ] Phase 5 — Screenshot and source-code input.

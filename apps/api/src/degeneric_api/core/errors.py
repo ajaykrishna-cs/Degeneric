@@ -48,6 +48,48 @@ class UnsupportedInputError(AppError):
     code = "UNSUPPORTED_INPUT"
 
 
+class TargetBlockedError(AppError):
+    """The address resolves to a destination ingestion must not reach."""
+
+    status_code = 400
+    code = "TARGET_BLOCKED"
+
+
+class TargetUnreachableError(AppError):
+    """DNS, TLS, connection or navigation failed."""
+
+    status_code = 422
+    code = "TARGET_UNREACHABLE"
+
+
+class TargetTimeoutError(AppError):
+    """The render did not finish within the configured limit."""
+
+    status_code = 504
+    code = "TARGET_TIMEOUT"
+
+
+class RenderFailedError(AppError):
+    """The browser could not complete the capture."""
+
+    status_code = 502
+    code = "RENDER_FAILED"
+
+
+class IngestionNotReadyError(AppError):
+    """The result was requested before the job completed."""
+
+    status_code = 409
+    code = "INGESTION_NOT_READY"
+
+
+class IngestionFailedError(AppError):
+    """The result was requested for a job that failed."""
+
+    status_code = 409
+    code = "INGESTION_FAILED"
+
+
 def _body(code: str, message: str, details: object | None = None) -> dict[str, object]:
     error: dict[str, object] = {"code": code, "message": message}
     if details is not None:
