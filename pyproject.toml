@@ -1,0 +1,41 @@
+# Degeneric monorepo root.
+#
+# Python side is a uv workspace: apps/api and packages/schemas are members.
+# The web app is a Bun workspace member (see package.json).
+[project]
+name = "degeneric"
+version = "0.1.0"
+description = "Degeneric — website design intelligence platform"
+requires-python = ">=3.11"
+# The root is not installed itself (`package = false`), but listing the members
+# here puts their dependencies into the single shared virtualenv.
+dependencies = ["degeneric-api", "degeneric-schemas"]
+
+[tool.uv.workspace]
+members = ["apps/api", "packages/schemas"]
+
+[tool.uv]
+# The repo root is an orchestration shell, not an installable package.
+package = false
+
+[tool.uv.sources]
+degeneric-api = { workspace = true }
+degeneric-schemas = { workspace = true }
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "httpx>=0.28",
+  "ruff>=0.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["apps/api/tests", "packages/schemas/tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]

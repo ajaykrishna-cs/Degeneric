@@ -1,0 +1,88 @@
+const STAGES = [
+  {
+    label: "Capture",
+    body: "Render the page in a real browser at desktop and mobile sizes.",
+  },
+  {
+    label: "Measure",
+    body: "Read the DOM, CSS and pixels: type scale, spacing, contrast, alignment.",
+  },
+  {
+    label: "Judge",
+    body: "Weigh each measurement against the site's purpose, not a fixed ideal.",
+  },
+  {
+    label: "Report",
+    body: "Keep only findings that cite evidence. Rank them by impact and effort.",
+  },
+];
+
+const DIMENSIONS = [
+  ["Visual identity", "Uniqueness, personality, consistency"],
+  ["Typography", "Hierarchy, readability, font choices"],
+  ["Layout", "Composition, spacing, balance"],
+  ["Colour", "Palette, contrast, relationships"],
+  ["Components", "Consistency and repetition"],
+  ["Imagery", "Relevance, quality, direction"],
+  ["Content presentation", "Hierarchy and readability"],
+  ["Responsiveness", "Behaviour across screen sizes"],
+  ["Accessibility", "Contrast, semantics, usability"],
+];
+
+function Rule() {
+  return <div className="h-px w-full bg-line" aria-hidden="true" />;
+}
+
+export function StageList() {
+  return (
+    <section className="mt-24">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-muted">
+          How it will work
+        </h2>
+        <p className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-muted">Four stages</p>
+      </div>
+      <Rule />
+      <ol className="grid gap-x-10 sm:grid-cols-2 lg:grid-cols-4">
+        {STAGES.map((stage, index) => (
+          <li key={stage.label} className="border-b border-line py-5">
+            <p className="font-mono text-[0.65rem] tracking-[0.18em] text-accent">
+              {String(index + 1).padStart(2, "0")}
+            </p>
+            <h3 className="mt-2 text-lg text-ink">{stage.label}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-ink-soft">{stage.body}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+export function DimensionList() {
+  return (
+    <section className="mt-24">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-muted">
+          What gets evaluated
+        </h2>
+        <p className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-muted">
+          Nine dimensions
+        </p>
+      </div>
+      <Rule />
+      <dl className="grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
+        {DIMENSIONS.map(([name, description], index) => (
+          <div key={name} className="flex items-baseline gap-4 border-b border-line py-4">
+            <dt className="w-6 shrink-0 font-mono text-[0.65rem] text-muted">
+              {String(index + 1).padStart(2, "0")}
+            </dt>
+            <div>
+              <dt className="text-base text-ink">{name}</dt>
+              <dd className="text-sm text-muted">{description}</dd>
+            </div>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}

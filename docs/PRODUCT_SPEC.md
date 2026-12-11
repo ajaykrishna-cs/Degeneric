@@ -1,63 +1,79 @@
 # Product Specification
 
-Status: draft for Phase 1 review.
+Status: Phase 1. Scope for later phases is planned, not implemented.
 
 ## 1. Problem
 
-AI website builders made site creation cheap. The result is a web full of similar sites: the same hero, the same card grid, the same fonts, weak hierarchy and no clear identity.
+AI website builders made site creation cheap. The result is a web full of similar sites: the same hero, the same card grid, the same typefaces, weak hierarchy and no clear identity.
 
 ## 2. Mission
 
 Help websites become more distinctive, intentional, cohesive and human-centred.
 
-Degeneric is not a website builder, a generator or a generic score. It is a design intelligence platform: it analyses a site, finds design weaknesses and returns evidence-backed recommendations.
+Degeneric is not a website builder, a generator or a generic score. It analyses a site, finds design weaknesses and returns evidence-backed recommendations.
 
-## 3. Non-goals
+## 3. Target users
 
-- Generating or rewriting website code.
-- Deciding whether a site was made by AI or a human.
-- A single numeric "design score" with no explanation.
-- Forcing every site into one design system.
+| User | Needs |
+| --- | --- |
+| Developer shipping a site | A second opinion on design choices, with reasons it can act on |
+| Designer reviewing work | A structured checklist of visual and semantic problems |
+| Founder without a designer | Plain explanations of what feels generic and what to change first |
+| Agency reviewer | A repeatable way to compare and document review findings |
 
-## 4. Inputs
+## 4. Core functionality (target)
+
+1. Accept a website URL, a screenshot or a source project.
+2. Capture the page: desktop and mobile rendering, DOM and CSS.
+3. Measure design characteristics across nine dimensions.
+4. Judge them against the site's purpose.
+5. Return findings with evidence, priority and effort, and recommendations that cite them.
+
+## 5. Inputs
 
 | Input | Phase | Notes |
 | --- | --- | --- |
-| Website URL | 2 | Rendered in a real browser; desktop and mobile viewports |
+| Website URL | 2 | Real browser, desktop and mobile viewports |
 | Screenshot | 5 | Visual analysis only; no DOM evidence |
 | Source project / ZIP | 5 | Static inspection; code is never executed |
 
-## 5. Output
+## 6. Output
 
-A report. Each finding contains:
+A report. Each finding contains issue, location, evidence, why it matters, suggestion, priority and effort. Findings marked `measurable` are defects; findings marked `subjective` are opportunities.
 
-- **Issue** — what is wrong.
-- **Location** — page, section or selector.
-- **Evidence** — measurement, DOM fact or image region.
-- **Why it matters** — the design consequence.
-- **Suggestion** — a concrete improvement.
-- **Priority** — how much it hurts the result.
-- **Effort** — rough implementation cost.
+## 7. Product scope
 
-Findings are marked **measurable** (objective, defensible by data) or **subjective** (a design opportunity, not a defect).
+In scope for v1:
 
-## 6. User journey
+- One site, one page (plus a small page set if Phase 2 allows).
+- Nine evaluation dimensions.
+- A readable report in the web app.
+- Report history for a signed-in user (Phase 3+).
 
-1. User submits an input.
-2. The API validates the input and creates an analysis job.
-3. The pipeline runs: ingest → inspect → analyse → reason → recommend → report.
-4. The user sees progress, then the report.
-5. The user can reopen past reports.
+## 8. Non-goals
 
-## 7. Success signals
+- Generating or rewriting website code.
+- Deciding whether a site was made by AI or a human.
+- A single numeric design score with no explanation.
+- Forcing every site into one design system.
+- Automated fixes or pull requests.
+
+## 9. User journey
+
+1. User enters a URL.
+2. The API validates it and creates a job.
+3. The pipeline runs; the page shows progress.
+4. The user reads the report and can reopen it later.
+
+## 10. Success signals
 
 - Users act on recommendations.
-- Recommendations are specific to the site's purpose, not generic advice.
-- Users do not find contradictions or unsupported claims.
-- Reports are stable: the same input gives similar results.
+- Findings are specific to the site's purpose, not generic advice.
+- Reports contain no contradictions and no unsupported claims.
+- The same input produces similar results.
 
-## 8. Open questions
+## 11. Open questions
 
-- Should an anonymous user get one free analysis before an account is needed?
-- Which page of a multi-page site is the primary analysis target?
-- How is the site's purpose detected: user choice, metadata, or model inference?
+- Anonymous usage limit before an account is required?
+- Which page is the primary target on a multi-page site?
+- How is the site's purpose chosen: user pick, metadata, model inference, or all three?

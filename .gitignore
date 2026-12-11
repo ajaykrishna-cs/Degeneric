@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Local app state
+.freebuff/
+
 # Node / Next.js
 node_modules/
 .next/
