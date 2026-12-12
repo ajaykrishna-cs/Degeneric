@@ -46,6 +46,15 @@ class Settings(BaseSettings):
     ingestion_max_screenshot_height: int = Field(default=8000, ge=1000, le=20_000)
     ingestion_max_redirects: int = Field(default=5, ge=0, le=20)
 
+    # Screenshot uploads (Phase 5). These are hard limits: an image over any
+    # one of them is rejected before it is decoded into full memory. The
+    # stored file is always re-encoded to PNG.
+    screenshot_max_mb: int = Field(default=5, ge=1, le=25)
+    screenshot_max_width: int = Field(default=2560, ge=320, le=7680)
+    screenshot_max_height: int = Field(default=6000, ge=320, le=20_000)
+    screenshot_max_pixels: int = Field(default=10_000_000, ge=100_000, le=60_000_000)
+    screenshot_max_workers: int = Field(default=1, ge=1, le=4)
+
     # Design intelligence reasoning (Phase 4). The default is "none": the
     # deterministic rules build every recommendation. Set the provider name to
     # "openai_compatible" (or "openai") for any compatible chat-completions

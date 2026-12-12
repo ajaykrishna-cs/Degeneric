@@ -20,21 +20,22 @@ Degeneric answers with evidence, not with an opinion.
 
 ## Current status
 
-**Phase 4 — Design intelligence and recommendations.** Complete.
+**Phase 5 — Screenshot input.** Complete.
 
 What works today:
 
-- A landing page that explains the product and takes a website address.
+- A landing page that explains the product and takes a website address or a screenshot.
 - A real browser capture at desktop 1440×900 and mobile 390×844.
 - Full-page screenshots, page metadata, structure, typography, colour, layout, imagery and DOM counts.
 - Nine analysis dimensions with evidence-backed findings, severity and confidence.
 - A website-context estimate, kept with its confidence and alternatives.
 - Recommendations that cite the findings behind them, with priority, effort, expected impact and research sources.
 - A deterministic rules path that always works, and an optional model provider whose text is validated before it is shown.
+- Screenshot analysis: PNG, JPEG or WebP upload, checked and re-encoded before storage, then measured from pixels only.
 - Live progress, cancel, error states and a report you can download as JSON.
 - SSRF protection: DNS checks, private and metadata address blocking, redirect re-checks and host pinning.
 
-What is not built yet: screenshot or source-code input, report history, and any overall design score.
+What is not built yet: source-code input, report history, and any overall design score.
 
 ## Repository layout
 
@@ -49,7 +50,8 @@ Degeneric/
 │       ├── src/degeneric_api/   # Package: main, config, core, api routes
 │       │   ├── ingestion/       # Capture: renderer, extraction, service
 │       │   ├── analysis/        # Phase 3: one module per dimension
-│       │   └── intelligence/    # Phase 4: context, rules, providers, validation
+│       │   ├── intelligence/    # Phase 4: context, rules, providers, validation
+│       │   └── screenshot/      # Phase 5: image decode, pixel modules, service
 │       └── tests/               # Pytest tests
 ├── packages/
 │   └── schemas/                 # Shared Pydantic contracts
@@ -59,6 +61,7 @@ Degeneric/
 │   ├── DESIGN_FRAMEWORK.md
 │   ├── ANALYSIS.md
 │   ├── INTELLIGENCE.md
+│   ├── SCREENSHOT.md
 │   ├── DESIGN_KNOWLEDGE.md
 │   └── DATA_MODELS.md
 ├── tests/                       # Cross-service and end-to-end tests (empty)
@@ -153,7 +156,8 @@ call the API on another host.
 | API | Python, FastAPI, Pydantic |
 | Contracts | Pydantic models, shared by both sides |
 | Tests | Pytest, Vitest, Playwright (Phase 6) |
-| Later phases | Playwright rendering, OpenCV, PostgreSQL, Redis and Celery |
+| Image analysis | Pillow (decode, verify, quantise); NumPy and OpenCV are not used |
+| Later phases | Source-code input, PostgreSQL, Redis and Celery |
 
 ## Documentation
 
@@ -162,6 +166,7 @@ call the API on another host.
 - [docs/DESIGN_FRAMEWORK.md](docs/DESIGN_FRAMEWORK.md) — evaluation principles and dimensions.
 - [docs/ANALYSIS.md](docs/ANALYSIS.md) — Phase 3 engine, checks, thresholds and limits.
 - [docs/INTELLIGENCE.md](docs/INTELLIGENCE.md) — Phase 4 context, rules, model provider and validation.
+- [docs/SCREENSHOT.md](docs/SCREENSHOT.md) — Phase 5 upload rules, pixel modules, thresholds and limits.
 - [docs/DESIGN_KNOWLEDGE.md](docs/DESIGN_KNOWLEDGE.md) — the research behind each recommendation.
 - [docs/DATA_MODELS.md](docs/DATA_MODELS.md) — contracts and validation rules.
 
@@ -171,7 +176,7 @@ call the API on another host.
 - [x] Phase 2 — Website ingestion and rendering.
 - [x] Phase 3 — Design analysis engine.
 - [x] Phase 4 — Design intelligence and recommendations.
-- [ ] Phase 5 — Screenshot and source-code input.
+- [x] Phase 5 — Screenshot input.
 - [ ] Phase 6 — Evaluation and reliability.
 - [ ] Phase 7 — Public release.
 

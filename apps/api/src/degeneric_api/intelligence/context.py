@@ -310,6 +310,28 @@ def _confidence(score: float) -> float:
     return round(min(0.9, score / (score + 0.8)), 2)
 
 
+def screenshot_context() -> WebsiteContext:
+    """The context for an image-only analysis.
+
+    A screenshot has no metadata, URL or visible text, so the category cannot
+    be estimated. Reporting ``other`` with zero confidence keeps the advice
+    free of category assumptions instead of guessing from a picture.
+    """
+    return WebsiteContext(
+        primary_category="other",
+        primary_confidence=0.0,
+        summary=(
+            "The page type cannot be estimated from an image alone, so recommendations "
+            "avoid advice that only fits one kind of site."
+        ),
+        ambiguous=True,
+        limitations=[
+            "Identity signals come from metadata, URL and text, none of which an image holds.",
+            "The type of page is unknown, so category-specific advice is withheld.",
+        ],
+    )
+
+
 def classify_website(result: IngestionResult) -> WebsiteContext:
     """Estimate the page category from metadata, text, structure and URL."""
     scores = {lexicon.category: _Score(lexicon.category) for lexicon in LEXICONS}

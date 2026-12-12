@@ -12,7 +12,7 @@ export default function HomePage() {
         <p className="font-mono text-xs uppercase tracking-[0.32em] text-ink">Degeneric</p>
         <div className="flex items-center gap-5">
           <p className="hidden font-mono text-[0.65rem] uppercase tracking-[0.18em] text-muted sm:block">
-            Phase 4 · Design intelligence
+            Phase 5 · Screenshot input
           </p>
           <Button asChild variant="ghost" size="sm" className="px-0">
             <a href={REPO_URL} rel="noreferrer noopener" target="_blank">
@@ -33,10 +33,10 @@ export default function HomePage() {
             Few look <em className="text-accent">considered</em>.
           </h1>
           <p className="mt-8 max-w-xl text-lg leading-relaxed text-ink-soft">
-            Degeneric renders a website in a real browser, measures its typography, layout,
-            colour and structure, then reports design findings that cite the measurement behind
-            them. It also explains what those findings mean for this kind of page, and what to
-            change. No rewriting your code.
+            Degeneric renders a website in a real browser, or reads a screenshot you upload. It
+            measures typography, layout, colour and structure, then reports design findings that
+            cite the measurement behind them. It also explains what those findings mean and what
+            to change. No rewriting your code.
           </p>
         </section>
 
@@ -70,7 +70,7 @@ export default function HomePage() {
       <footer className="mt-24 flex flex-col gap-4 border-t border-line py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
         <p>Degeneric — beyond generic design.</p>
         <p className="font-mono text-[0.65rem] uppercase tracking-[0.18em]">
-          MIT licensed · Phase 4 design intelligence
+          MIT licensed · Phase 5 screenshot input
         </p>
       </footer>
     </div>

@@ -359,6 +359,50 @@ PLAYBOOK: dict[str, PlaybookEntry] = {
             principles=("line-length", "readability-size"),
             aesthetic=True,
         ),
+        PlaybookEntry(
+            theme="layout:alignment",
+            title="Align content blocks to a shared edge",
+            interpretation=(
+                "Measured content blocks start at several different horizontal positions, so the page "
+                "may not read as one column."
+            ),
+            why_it_matters=(
+                "A shared edge is a quiet cue that blocks belong to the same layout. When every block starts "
+                "at its own offset, the page takes longer to scan."
+            ),
+            improvement=(
+                "Choose one left edge for the main content, place the measured blocks on it, and keep "
+                "intentional indentation only where it marks a real group."
+            ),
+            impact="The page reads as one composed column instead of separate pieces.",
+            impact_level="low",
+            effort="small",
+            priority_floor="low",
+            principles=("proximity", "consistency"),
+            aesthetic=True,
+        ),
+        PlaybookEntry(
+            theme="layout:balance",
+            title="Check whether one side of the page is empty by intent",
+            interpretation=(
+                "Most content pixels sit on one side of the centre line. The other side holds little "
+                "or nothing."
+            ),
+            why_it_matters=(
+                "An asymmetric layout can be deliberate and strong. It can also leave a large area that "
+                "reads as unfinished, especially on a wide screen."
+            ),
+            improvement=(
+                "Decide whether the empty side is part of the composition. If it is not, move one element "
+                "or widen the content column so both sides carry weight. Keep deliberate asymmetry."
+            ),
+            impact="The page looks intentional at both narrow and wide widths.",
+            impact_level="low",
+            effort="medium",
+            priority_floor="low",
+            principles=("proximity", "aesthetic-usability"),
+            aesthetic=True,
+        ),
         # Colour
         PlaybookEntry(
             theme="colour:palette",
@@ -382,7 +426,52 @@ PLAYBOOK: dict[str, PlaybookEntry] = {
             principles=("similarity", "consistency", "visual-complexity"),
             aesthetic=True,
         ),
+        PlaybookEntry(
+            theme="responsiveness:edge",
+            title="Give content room at the viewport edge",
+            interpretation=(
+                "Content blocks end within a couple of pixels of the image edge, so the page may be "
+                "framed too tightly or partly cut off."
+            ),
+            why_it_matters=(
+                "Content that touches the edge looks cropped and leaves no room for a focus ring, a "
+                "shadow or a narrower screen. A small margin keeps the layout readable when the "
+                "window shrinks."
+            ),
+            improvement=(
+                "Add a side margin to the outermost container and check the page at a narrower "
+                "width. Keep full-bleed images if the edge is deliberate."
+            ),
+            impact="The page reads as framed, and content still fits when the viewport is narrower.",
+            impact_level="medium",
+            effort="small",
+            priority_floor="low",
+            principles=("reflow", "proximity"),
+            context_categories=("saas", "documentation", "corporate"),
+        ),
         # Components
+        PlaybookEntry(
+            theme="components:consistency",
+            title="Give repeated elements one shared size",
+            interpretation=(
+                "Blocks that look like the same kind of element differ in width or in the gaps between "
+                "them, so the repeated set may have been built piece by piece."
+            ),
+            why_it_matters=(
+                "Repeated elements are read as one group. When their size or spacing drifts, the group "
+                "looks less orderly and is slower to compare."
+            ),
+            improvement=(
+                "Choose one width and one gap for the repeated elements, set them from the same layout "
+                "value, and let content wrap or truncate instead of changing the size."
+            ),
+            impact="A repeated set reads as one component and is easier to extend.",
+            impact_level="low",
+            effort="small",
+            priority_floor="low",
+            principles=("similarity", "consistency"),
+            aesthetic=True,
+        ),
         PlaybookEntry(
             theme="components:buttons",
             title="Give buttons one shared treatment",

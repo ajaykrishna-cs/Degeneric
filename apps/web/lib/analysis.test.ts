@@ -87,6 +87,7 @@ describe("analysis shape", () => {
     const analysis = {
       id: "job",
       status: "completed",
+      input_type: "url",
       dimensions: [report],
       findings: report.findings,
       summary: { total: 1, by_severity: { high: 0, medium: 1, low: 0 }, by_dimension: {} },

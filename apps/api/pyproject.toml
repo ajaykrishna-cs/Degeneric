@@ -10,6 +10,8 @@ dependencies = [
   "pydantic-settings>=2.6",
   "degeneric-schemas",
   "playwright>=1.48",
+  "pillow>=13.0.0",
+  "python-multipart>=0.0.34",
 ]
 
 [build-system]

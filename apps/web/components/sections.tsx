@@ -1,7 +1,7 @@
 const STAGES = [
   {
     label: "Capture",
-    body: "Render the page in a real browser at desktop and mobile sizes.",
+    body: "Render the page in a real browser, or take an uploaded screenshot.",
     live: true,
   },
   {

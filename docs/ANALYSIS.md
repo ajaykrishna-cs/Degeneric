@@ -83,8 +83,10 @@ Rules:
 - `confidence` is 0-1. Fixed-threshold checks sit at 0.85-0.95. Checks that
   infer a fact (contrast background, line length, off-grid spacing) sit at
   0.5-0.7 and say why in `limitations`.
-- `analysis_method` is `deterministic`, `heuristic` or `pixels`. `pixels` is
-  not used yet: no computer-vision step exists in Phase 3.
+- `analysis_method` is `deterministic`, `heuristic`, `pixels` or
+  `screenshot`. Phase 3 uses the first two. `screenshot` marks a finding
+  measured from image pixels by the Phase 5 pipeline; see
+  [SCREENSHOT.md](SCREENSHOT.md).
 - `evidence.observed` holds the numbers the check used. A finding without
   observed evidence is rejected by the schema.
 - Every dimension report has `status` (`complete`, `partial`, `unavailable`)
@@ -183,8 +185,10 @@ lists missing viewports and every module note.
 - Contrast compares text colours with the most used background only.
 - The engine does not know intent. A deliberate six-colour palette and an
   accidental one look the same to a threshold.
-- No screenshot pixel analysis. Interpretation and recommendations live in
-the Phase 4 intelligence layer, not in these modules.
+- No screenshot pixel analysis in this engine. An uploaded image runs a
+  separate pixel pipeline that produces the same finding contract; see
+  [SCREENSHOT.md](SCREENSHOT.md). Interpretation and recommendations live in
+  the Phase 4 intelligence layer, not in these modules.
 
 ## 7. Tests
 

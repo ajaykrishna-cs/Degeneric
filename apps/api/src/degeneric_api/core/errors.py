@@ -90,6 +90,41 @@ class IngestionFailedError(AppError):
     code = "INGESTION_FAILED"
 
 
+class UnsupportedImageError(AppError):
+    """The upload is not a supported image format."""
+
+    status_code = 400
+    code = "UNSUPPORTED_IMAGE"
+
+
+class ImageDecodeError(AppError):
+    """The bytes could not be decoded as an image, or the image is too small."""
+
+    status_code = 422
+    code = "IMAGE_INVALID"
+
+
+class ImageTooLargeError(AppError):
+    """The image is over a hard limit on bytes, width, height or pixels."""
+
+    status_code = 413
+    code = "IMAGE_TOO_LARGE"
+
+
+class ScreenshotNotReadyError(AppError):
+    """The screenshot report was requested before the analysis finished."""
+
+    status_code = 409
+    code = "SCREENSHOT_NOT_READY"
+
+
+class ScreenshotUnavailableError(AppError):
+    """The upload finished but no analysis could be built for it."""
+
+    status_code = 409
+    code = "SCREENSHOT_UNAVAILABLE"
+
+
 class AnalysisUnavailableError(AppError):
     """The capture completed but its design analysis could not be built."""
 

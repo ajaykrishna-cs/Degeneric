@@ -29,7 +29,7 @@ from degeneric_schemas.intelligence import (
 from degeneric_schemas.report import EngineInfo
 from pydantic import ValidationError
 
-from degeneric_api.intelligence.context import classify_website
+from degeneric_api.intelligence.context import classify_website, screenshot_context
 from degeneric_api.intelligence.knowledge import PRIORITY_ORDER, principle_refs
 from degeneric_api.intelligence.providers import ReasoningProvider
 from degeneric_api.intelligence.reasoning import DraftRecommendation, request_reasoning
@@ -144,11 +144,19 @@ def _limitations(
     context_ambiguous: bool,
     validation: RecommendationValidation,
     reasoning: ReasoningInfo,
+    screenshot: bool = False,
 ) -> list[str]:
     limitations = [
         "Recommendations are advice. Degeneric does not change a website and cannot confirm a fix.",
-        "Only the captured page was analysed. Other pages of the site may differ.",
     ]
+    if screenshot:
+        limitations.append(
+            "The advice comes from one image. Markup, behaviour and other pages are unknown."
+        )
+    else:
+        limitations.append(
+            "Only the captured page was analysed. Other pages of the site may differ."
+        )
     if context_ambiguous:
         limitations.append(
             "The page purpose is uncertain, so advice that only fits one kind of site is limited."
@@ -174,11 +182,16 @@ def _limitations(
 
 def build_intelligence(
     analysis: DesignAnalysis,
-    result: IngestionResult,
+    result: IngestionResult | None = None,
     provider: ReasoningProvider | None = None,
 ) -> DesignIntelligence:
-    """Build the Phase 4 report from a completed Phase 3 analysis."""
-    context = classify_website(result)
+    """Build the Phase 4 report from a completed Phase 3 analysis.
+
+    ``result`` is ``None`` for an image-only analysis. The context then stays
+    ``other`` and no model is called, because a screenshot holds no page text
+    or structure to reason about.
+    """
+    context = classify_website(result) if result is not None else screenshot_context()
     groups = group_findings(analysis.findings)
     availability = accessibility_present(analysis.findings)
     baseline: dict[str, DesignRecommendation] = {
@@ -187,9 +200,17 @@ def build_intelligence(
     }
     candidates = dict(baseline)
 
-    reasoning = ReasoningInfo()
+    reasoning = (
+        ReasoningInfo()
+        if result is not None
+        else ReasoningInfo(
+            provider="none",
+            status="unavailable",
+            error="Model reasoning needs page text and structure, which an image does not hold.",
+        )
+    )
     pre_issues: list[ValidationIssue] = []
-    if provider is not None and groups:
+    if provider is not None and groups and result is not None:
         outcome = request_reasoning(provider, result, context, groups)
         reasoning = outcome.info
         for group in groups:
@@ -234,6 +255,7 @@ def build_intelligence(
             context_ambiguous=context.ambiguous or context.primary_category == "other",
             validation=validation,
             reasoning=reasoning,
+            screenshot=result is None,
         ),
         engine=engine,
         generated_at=datetime.now(UTC),

@@ -33,6 +33,14 @@ from degeneric_api.intelligence.knowledge import (
 )
 
 THEME_BY_TITLE: dict[str, str] = {
+    # Screenshot-only titles (Phase 5). The measurement method differs, the
+    # advice does not: these map to the same playbook themes as the DOM checks.
+    "Text lines are tightly set": "typography:readability",
+    "Content blocks are not aligned to a common left edge": "layout:alignment",
+    "One side of the image carries most of the visual weight": "layout:balance",
+    "Similar components have inconsistent widths": "components:consistency",
+    "Spacing between repeated components is uneven": "components:consistency",
+    "Content reaches the edge of the viewport": "responsiveness:edge",
     # Typography
     "Heading levels are close in size": "typography:hierarchy",
     "Heading levels are not ordered by size": "typography:hierarchy",

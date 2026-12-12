@@ -22,7 +22,9 @@ from degeneric_schemas.findings import Dimension
 from degeneric_schemas.report import EngineInfo
 
 Severity = Literal["high", "medium", "low"]
-AnalysisMethod = Literal["deterministic", "heuristic", "pixels"]
+# ``screenshot`` marks a finding measured from image pixels only. It was added
+# in Phase 5 and does not change the meaning of the earlier three values.
+AnalysisMethod = Literal["deterministic", "heuristic", "pixels", "screenshot"]
 ModuleStatus = Literal["complete", "partial", "unavailable"]
 
 DIMENSIONS: tuple[Dimension, ...] = (
@@ -104,6 +106,9 @@ class DesignAnalysis(DegenericModel):
 
     id: str = Field(min_length=1, max_length=64)
     status: Literal["completed"] = "completed"
+    # Which input produced the findings. Defaults to ``url`` so existing
+    # reports keep their meaning.
+    input_type: Literal["url", "screenshot"] = "url"
     dimensions: list[DimensionReport] = Field(min_length=9, max_length=9)
     findings: list[AnalysisFinding] = Field(default_factory=list)
     summary: AnalysisSummary

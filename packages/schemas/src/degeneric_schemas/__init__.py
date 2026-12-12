@@ -82,6 +82,12 @@ from degeneric_schemas.intelligence import (
     WebsiteContext,
 )
 from degeneric_schemas.report import AnalysisReport, EngineInfo, InputRef
+from degeneric_schemas.screenshot import (
+    ScreenshotAsset,
+    ScreenshotMediaType,
+    ScreenshotReport,
+    ScreenshotStatusResponse,
+)
 from degeneric_schemas.website import SiteContext, WebsiteMetadata
 
 __all__ = [
@@ -153,6 +159,10 @@ __all__ = [
     "ModuleStatus",
     "Priority",
     "Recommendation",
+    "ScreenshotAsset",
+    "ScreenshotMediaType",
+    "ScreenshotReport",
+    "ScreenshotStatusResponse",
     "Severity",
     "SiteContext",
     "Viewport",

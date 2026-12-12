@@ -357,10 +357,48 @@ export interface DesignIntelligence {
   generated_at: string;
 }
 
+/* ---- Phase 5 screenshot analysis (mirrors screenshot.py) ---- */
+
+export type ScreenshotMediaType = "image/png" | "image/jpeg" | "image/webp";
+
+export interface ScreenshotAsset {
+  filename: string;
+  media_type: ScreenshotMediaType;
+  width: number;
+  height: number;
+  bytes: number;
+  image_url: string;
+  uploaded_at: string;
+}
+
+export interface ScreenshotStatusResponse {
+  id: string;
+  status: IngestionStatus;
+  progress: number;
+  message: string;
+  filename: string;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  error: ErrorInfo | null;
+  report_url: string | null;
+}
+
+export interface ScreenshotReport {
+  id: string;
+  status: "completed";
+  input: { type: "screenshot"; url: null; label: string };
+  asset: ScreenshotAsset;
+  analysis: DesignAnalysis;
+  intelligence: DesignIntelligence | null;
+  limitations: string[];
+  generated_at: string;
+}
+
 /* ---- Phase 3 design analysis (mirrors design_analysis.py) ---- */
 
 export type Severity = "high" | "medium" | "low";
-export type AnalysisMethod = "deterministic" | "heuristic" | "pixels";
+export type AnalysisMethod = "deterministic" | "heuristic" | "pixels" | "screenshot";
 export type ModuleStatus = "complete" | "partial" | "unavailable";
 export type Dimension =
   | "visual_identity"
@@ -414,6 +452,7 @@ export interface DataQuality {
 export interface DesignAnalysis {
   id: string;
   status: "completed";
+  input_type: "url" | "screenshot";
   dimensions: DimensionReport[];
   findings: AnalysisFinding[];
   summary: AnalysisSummary;
@@ -435,22 +474,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      ...init,
-      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-      cache: "no-store",
-    });
-  } catch {
-    throw new ApiError(
-      "NETWORK_ERROR",
-      0,
-      "Cannot reach the analysis server. Start the API and try again.",
-    );
-  }
-
+async function decode<T>(response: Response): Promise<T> {
   const text = await response.text();
   let payload: unknown = null;
   if (text.length > 0) {
@@ -474,6 +498,43 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(
+      "NETWORK_ERROR",
+      0,
+      "Cannot reach the analysis server. Start the API and try again.",
+    );
+  }
+  return decode<T>(response);
+}
+
+/** Multipart upload: the browser sets the content type and boundary itself. */
+async function upload<T>(path: string, body: FormData): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: "POST",
+      body,
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(
+      "NETWORK_ERROR",
+      0,
+      "Cannot reach the analysis server. Start the API and try again.",
+    );
+  }
+  return decode<T>(response);
+}
+
 export function startIngestion(url: string): Promise<IngestionStatusResponse> {
   return request<IngestionStatusResponse>("/api/v1/ingestions", {
     method: "POST",
@@ -495,6 +556,20 @@ export function getAnalysis(id: string): Promise<DesignAnalysis> {
 
 export function getIntelligence(id: string): Promise<DesignIntelligence> {
   return request<DesignIntelligence>(`/api/v1/ingestions/${encodeURIComponent(id)}/intelligence`);
+}
+
+export function startScreenshot(file: File): Promise<ScreenshotStatusResponse> {
+  const body = new FormData();
+  body.append("file", file, file.name);
+  return upload<ScreenshotStatusResponse>("/api/v1/screenshots", body);
+}
+
+export function getScreenshotStatus(id: string): Promise<ScreenshotStatusResponse> {
+  return request<ScreenshotStatusResponse>(`/api/v1/screenshots/${encodeURIComponent(id)}`);
+}
+
+export function getScreenshotReport(id: string): Promise<ScreenshotReport> {
+  return request<ScreenshotReport>(`/api/v1/screenshots/${encodeURIComponent(id)}/report`);
 }
 
 /** Turn an API-relative screenshot path into a full URL. */
@@ -527,6 +602,16 @@ export function errorMessage(code: string, fallback?: string): string {
       return "The capture is not ready yet.";
     case "INGESTION_FAILED":
       return "The capture failed.";
+    case "UNSUPPORTED_IMAGE":
+      return "That file is not a supported image. Use a PNG, JPEG or WebP screenshot.";
+    case "IMAGE_INVALID":
+      return "That image could not be read. It may be corrupt or too small.";
+    case "IMAGE_TOO_LARGE":
+      return "That image is too large. Use one up to 5 MB and 2560 by 6000 pixels.";
+    case "SCREENSHOT_NOT_READY":
+      return "The screenshot analysis is not ready yet.";
+    case "SCREENSHOT_UNAVAILABLE":
+      return "The screenshot could not be analysed. Try another image.";
     case "ANALYSIS_UNAVAILABLE":
       return "The design analysis could not be built for this capture.";
     case "INTELLIGENCE_UNAVAILABLE":
