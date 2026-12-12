@@ -19,7 +19,7 @@ from degeneric_schemas import (
     IngestionResult,
     IngestionStatusResponse,
 )
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from fastapi.responses import FileResponse
 
 from degeneric_api.ingestion.service import IngestionService
@@ -44,6 +44,32 @@ ServiceDep = Annotated[IngestionService, Depends(get_ingestion_service)]
 def submit_ingestion(payload: IngestionRequest, service: ServiceDep) -> IngestionStatusResponse:
     """Validate the address, queue a render and return the job status."""
     return service.submit(payload.url, payload.viewports)
+
+
+@router.post(
+    "/project",
+    response_model=IngestionStatusResponse,
+    status_code=202,
+    summary="Start a static website project analysis",
+)
+async def submit_project(
+    service: ServiceDep, file: Annotated[UploadFile, File()]
+) -> IngestionStatusResponse:
+    """Accept a ZIP by signature and size, then inspect its source without execution."""
+    if not file.filename or not file.filename.lower().endswith(".zip"):
+        from degeneric_api.core.errors import UnsupportedInputError
+
+        raise UnsupportedInputError("Choose a ZIP archive.")
+    data = await file.read(20 * 1024 * 1024 + 1)
+    if len(data) > 20 * 1024 * 1024:
+        from degeneric_api.core.errors import UnsupportedInputError
+
+        raise UnsupportedInputError("ZIP uploads are limited to 20 MB.")
+    if not data.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")):
+        from degeneric_api.core.errors import UnsupportedInputError
+
+        raise UnsupportedInputError("The upload is not a valid ZIP archive.")
+    return service.submit_project(data, file.filename[:160])
 
 
 @router.get(

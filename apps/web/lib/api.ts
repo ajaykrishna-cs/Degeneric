@@ -398,7 +398,7 @@ export interface ScreenshotReport {
 /* ---- Phase 3 design analysis (mirrors design_analysis.py) ---- */
 
 export type Severity = "high" | "medium" | "low";
-export type AnalysisMethod = "deterministic" | "heuristic" | "pixels" | "screenshot";
+export type AnalysisMethod = "deterministic" | "heuristic" | "pixels" | "screenshot" | "source";
 export type ModuleStatus = "complete" | "partial" | "unavailable";
 export type Dimension =
   | "visual_identity"
@@ -452,7 +452,10 @@ export interface DataQuality {
 export interface DesignAnalysis {
   id: string;
   status: "completed";
-  input_type: "url" | "screenshot";
+  input_type: "url" | "screenshot" | "project";
+  project_type?: string | null;
+  project_pages?: string[];
+  action_prompts?: string[];
   dimensions: DimensionReport[];
   findings: AnalysisFinding[];
   summary: AnalysisSummary;
@@ -540,6 +543,12 @@ export function startIngestion(url: string): Promise<IngestionStatusResponse> {
     method: "POST",
     body: JSON.stringify({ url }),
   });
+}
+
+export function startProject(file: File): Promise<IngestionStatusResponse> {
+  const body = new FormData();
+  body.append("file", file, file.name);
+  return upload<IngestionStatusResponse>("/api/v1/ingestions/project", body);
 }
 
 export function getIngestionStatus(id: string): Promise<IngestionStatusResponse> {

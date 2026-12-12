@@ -24,7 +24,7 @@ from degeneric_schemas.report import EngineInfo
 Severity = Literal["high", "medium", "low"]
 # ``screenshot`` marks a finding measured from image pixels only. It was added
 # in Phase 5 and does not change the meaning of the earlier three values.
-AnalysisMethod = Literal["deterministic", "heuristic", "pixels", "screenshot"]
+AnalysisMethod = Literal["deterministic", "heuristic", "pixels", "screenshot", "source"]
 ModuleStatus = Literal["complete", "partial", "unavailable"]
 
 DIMENSIONS: tuple[Dimension, ...] = (
@@ -108,7 +108,10 @@ class DesignAnalysis(DegenericModel):
     status: Literal["completed"] = "completed"
     # Which input produced the findings. Defaults to ``url`` so existing
     # reports keep their meaning.
-    input_type: Literal["url", "screenshot"] = "url"
+    input_type: Literal["url", "screenshot", "project"] = "url"
+    project_type: str | None = Field(default=None, max_length=40)
+    project_pages: list[str] = Field(default_factory=list, max_length=10)
+    action_prompts: list[str] = Field(default_factory=list, max_length=30)
     dimensions: list[DimensionReport] = Field(min_length=9, max_length=9)
     findings: list[AnalysisFinding] = Field(default_factory=list)
     summary: AnalysisSummary
@@ -125,9 +128,7 @@ class DesignAnalysis(DegenericModel):
         for report in self.dimensions:
             for finding in report.findings:
                 if finding.dimension != report.dimension:
-                    raise ValueError(
-                        f"finding '{finding.id}' is filed under '{report.dimension}'"
-                    )
+                    raise ValueError(f"finding '{finding.id}' is filed under '{report.dimension}'")
                 if finding.id in seen:
                     raise ValueError(f"duplicate finding id: {finding.id}")
                 seen.add(finding.id)

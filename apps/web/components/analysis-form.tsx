@@ -24,13 +24,14 @@ import {
   getScreenshotReport,
   getScreenshotStatus,
   startIngestion,
+  startProject,
   startScreenshot,
 } from "@/lib/api";
 import { checkScreenshotFile, screenshotErrorMessage, fileSizeLabel } from "@/lib/screenshot";
 import { checkUrl, urlErrorMessage } from "@/lib/url";
 
 type Phase = "idle" | "starting" | "running" | "done" | "error";
-type Mode = "url" | "screenshot";
+type Mode = "url" | "screenshot" | "project";
 
 const POLL_INTERVAL_MS = 1200;
 const CLIENT_TIMEOUT_MS = 120_000;
@@ -229,22 +230,72 @@ export function AnalysisForm() {
     }
   }
 
+  async function runProject(selected: File) {
+    const token = tokenRef.current + 1;
+    tokenRef.current = token;
+    setPhase("starting");
+    clearResults();
+    setElapsed(0);
+    setStartedAt(Date.now());
+    try {
+      let current = await startProject(selected);
+      if (tokenRef.current !== token) return;
+      setStatus(current);
+      setPhase("running");
+      const deadline = Date.now() + CLIENT_TIMEOUT_MS;
+      while (current.status === "queued" || current.status === "processing") {
+        if (Date.now() > deadline) {
+          throw new ApiError(
+            "CLIENT_TIMEOUT",
+            0,
+            "The analysis is taking longer than expected. Try again.",
+          );
+        }
+        await delay(POLL_INTERVAL_MS);
+        if (tokenRef.current !== token) return;
+        current = await getIngestionStatus(current.id);
+        setStatus(current);
+      }
+      if (current.status === "failed") {
+        setError(
+          errorMessage(current.error?.code ?? "ANALYSIS_UNAVAILABLE", current.error?.message),
+        );
+        setPhase("error");
+        return;
+      }
+      setResult(await getIngestionResult(current.id));
+      try { setAnalysis(await getAnalysis(current.id)); } catch { setAnalysis(null); }
+      try { setIntelligence(await getIntelligence(current.id)); } catch { setIntelligence(null); }
+      setPhase("done");
+    } catch (caught) {
+      if (tokenRef.current !== token) return;
+      setError(
+        caught instanceof ApiError
+          ? errorMessage(caught.code, caught.message)
+          : "The project could not be analysed.",
+      );
+      setPhase("error");
+    }
+  }
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    if (mode === "screenshot") {
+    if (mode === "screenshot" || mode === "project") {
       if (!file) {
-        setError(screenshotErrorMessage("empty"));
+        setError(mode === "screenshot" ? screenshotErrorMessage("empty") : "Choose a ZIP project first.");
         setPhase("error");
         return;
       }
-      const checked = checkScreenshotFile(file);
-      if (!checked.ok) {
-        setError(screenshotErrorMessage(checked.reason));
-        setPhase("error");
-        return;
-      }
-      void runScreenshot(file);
+      if (mode === "screenshot") {
+        const checked = checkScreenshotFile(file);
+        if (!checked.ok) {
+          setError(screenshotErrorMessage(checked.reason));
+          setPhase("error");
+          return;
+        }
+        void runScreenshot(file);
+      } else void runProject(file);
       return;
     }
     const checked = checkUrl(value);
@@ -257,7 +308,7 @@ export function AnalysisForm() {
     void runAnalysis(checked.url);
   }
 
-  function chooseFile(next: File | null) {
+  async function chooseFile(next: File | null) {
     if (busy) return;
     setError(null);
     if (!next) {
@@ -265,12 +316,33 @@ export function AnalysisForm() {
       setPhase("idle");
       return;
     }
-    const checked = checkScreenshotFile(next);
-    if (!checked.ok) {
+    if (mode === "screenshot") {
+      const checked = checkScreenshotFile(next);
+      if (!checked.ok) {
+        setFile(null);
+        setError(screenshotErrorMessage(checked.reason));
+        setPhase("error");
+        return;
+      }
+    } else if (!next.name.toLowerCase().endsWith(".zip") || next.size > 20 * 1024 * 1024) {
       setFile(null);
-      setError(screenshotErrorMessage(checked.reason));
+      setError("Choose a ZIP archive up to 20 MB.");
       setPhase("error");
       return;
+    } else {
+      const signature = new Uint8Array(await next.slice(0, 4).arrayBuffer());
+      const validZip =
+        signature[0] === 0x50 &&
+        signature[1] === 0x4b &&
+        ((signature[2] === 0x03 && signature[3] === 0x04) ||
+          (signature[2] === 0x05 && signature[3] === 0x06) ||
+          (signature[2] === 0x07 && signature[3] === 0x08));
+      if (!validZip) {
+        setFile(null);
+        setError("The selected file is not a valid ZIP archive.");
+        setPhase("error");
+        return;
+      }
     }
     setFile(next);
     setPhase("idle");
@@ -280,6 +352,7 @@ export function AnalysisForm() {
     if (busy || next === mode) return;
     tokenRef.current += 1;
     setMode(next);
+    setFile(null);
     clearResults();
     setPhase("idle");
   }
@@ -301,7 +374,7 @@ export function AnalysisForm() {
   }
 
   const progressTitle =
-    mode === "screenshot" ? "Reading the image" : status ? "Capturing" : "Connecting";
+    mode === "screenshot" ? "Reading the image" : mode === "project" ? "Inspecting project" : status ? "Capturing" : "Connecting";
   const progressDetail =
     status && "message" in status && status.message
       ? status.message
@@ -316,6 +389,7 @@ export function AnalysisForm() {
           [
             ["url", "Analyse URL"],
             ["screenshot", "Analyse screenshot"],
+            ["project", "Analyse project"],
           ] as [Mode, string][]
         ).map(([key, label]) => (
           <button
@@ -382,7 +456,7 @@ export function AnalysisForm() {
               htmlFor={fileId}
               className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-muted"
             >
-              Screenshot
+              {mode === "project" ? "Website project ZIP" : "Screenshot"}
             </label>
             <div
               onDragOver={(event) => {
@@ -406,14 +480,14 @@ export function AnalysisForm() {
                 id={fileId}
                 name="screenshot"
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept={mode === "screenshot" ? "image/png,image/jpeg,image/webp" : ".zip,application/zip"}
                 className="sr-only"
                 disabled={busy}
                 onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
               />
               {file ? (
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                  {preview ? (
+                  {mode === "screenshot" && preview ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={preview}
@@ -446,12 +520,12 @@ export function AnalysisForm() {
                 </div>
               ) : (
                 <div className="text-center">
-                  <p className="text-sm text-ink-soft">Drop an image here, or choose a file.</p>
-                  <p className="mt-1 text-xs text-muted">PNG, JPEG or WebP · up to 5 MB</p>
+                  <p className="text-sm text-ink-soft">Drop {mode === "project" ? "a ZIP project" : "an image"} here, or choose a file.</p>
+                  <p className="mt-1 text-xs text-muted">{mode === "project" ? "ZIP · up to 20 MB" : "PNG, JPEG or WebP · up to 5 MB"}</p>
                   <div className="mt-4 flex justify-center">
                     <Button asChild type="button" variant="outline" size="sm">
                       <label htmlFor={fileId} className="cursor-pointer">
-                        Choose image
+                        {mode === "project" ? "Choose ZIP" : "Choose image"}
                       </label>
                     </Button>
                   </div>
@@ -463,11 +537,12 @@ export function AnalysisForm() {
                 className={error ? "text-sm text-accent" : "text-sm text-muted"}
                 role={error ? "alert" : undefined}
               >
-                {error ??
-                  "Only the image is analysed. Markup, alt text and behaviour cannot be read."}
+                {error ?? (mode === "project"
+                    ? "Source files are inspected without running project code. Runtime and responsive checks are unavailable."
+                    : "Only the image is analysed. Markup, alt text and behaviour cannot be read.")}
               </p>
               <Button type="submit" className="shrink-0" disabled={busy || !file}>
-                {busy ? "Analysing…" : "Analyse image"}
+                {busy ? "Analysing…" : mode === "project" ? "Analyse project" : "Analyse image"}
               </Button>
             </div>
           </>

@@ -50,7 +50,9 @@ from degeneric_api.core.errors import (
     IntelligenceUnavailableError,
     NotFoundError,
     RenderFailedError,
+    UnsupportedInputError,
 )
+from degeneric_api.ingestion.project import UnsafeProject, inspect_project
 from degeneric_api.ingestion.renderer import BrowserRenderer, RenderResult
 from degeneric_api.ingestion.ssrf import ALLOWED_PORTS, UrlGuard, normalise_url
 from degeneric_api.intelligence import build_intelligence, get_provider
@@ -138,9 +140,7 @@ class IngestionService:
         never delays the HTTP response. A malformed address is still rejected
         here with a 400.
         """
-        ports = (
-            range(1, 65_536) if self.settings.allow_private_network else ALLOWED_PORTS
-        )
+        ports = range(1, 65_536) if self.settings.allow_private_network else ALLOWED_PORTS
         parsed = normalise_url(url, allowed_ports=ports)
         job_id = uuid4().hex
         record = _JobRecord(id=job_id, original_url=parsed.url, viewports=list(viewports))
@@ -151,6 +151,93 @@ class IngestionService:
         logger.info("ingestion_submitted", extra={"extra_fields": {"job_id": job_id}})
         with self._lock:
             return self._jobs[job_id].response()
+
+    def submit_project(self, data: bytes, filename: str) -> IngestionStatusResponse:
+        """Queue bounded static inspection of an uploaded ZIP project."""
+        if len(data) > 20 * 1024 * 1024:
+            raise UnsupportedInputError("ZIP uploads are limited to 20 MB.")
+        job_id = uuid4().hex
+        record = _JobRecord(id=job_id, original_url=f"project://{filename}", viewports=[])
+        with self._lock:
+            self._purge_expired_locked()
+            self._jobs[job_id] = record
+        self._executor.submit(self._run_project, job_id, data)
+        with self._lock:
+            return self._jobs[job_id].response()
+
+    def _run_project(self, job_id: str, data: bytes) -> None:
+        self._update(job_id, status="processing", progress=10, message="Checking ZIP safety")
+        try:
+            result, project_type, pages = inspect_project(data, job_id)
+            self._update(job_id, progress=60, message="Analysing source files")
+            analysis = analyse(result)
+            unavailable_dims = {"visual_identity", "layout", "responsiveness"}
+            reports = []
+            prompts = []
+            for report in analysis.dimensions:
+                if report.dimension in unavailable_dims:
+                    report = report.model_copy(
+                        update={
+                            "status": "partial" if report.findings else "unavailable",
+                            "unavailable": [
+                                *report.unavailable,
+                                "Requires rendered DOM, computed styles, or viewport comparison.",
+                            ],
+                        }
+                    )
+                report = report.model_copy(
+                    update={
+                        "findings": [
+                            finding.model_copy(update={"analysis_method": "source"})
+                            for finding in report.findings
+                        ]
+                    }
+                )
+                reports.append(report)
+            findings = [finding for report in reports for finding in report.findings]
+            for finding in findings:
+                prompt = (
+                    f"Detected issue: {finding.title} in {pages[0]}. Impact: {finding.description} "
+                    "Task: Update the relevant HTML/CSS source to address this finding, preserve "
+                    "existing brand style, and verify keyboard and responsive behavior."
+                )
+                prompts.append(prompt[:1200])
+            analysis = analysis.model_copy(
+                update={
+                    "input_type": "project",
+                    "project_type": project_type,
+                    "project_pages": pages,
+                    "action_prompts": prompts[:30],
+                    "dimensions": reports,
+                    "findings": findings,
+                    "data_quality": analysis.data_quality.model_copy(
+                        update={
+                            "notes": [
+                                *analysis.data_quality.notes,
+                        "Static source only. Responsive layout and computed styles "
+                                "are unavailable.",
+                            ]
+                        }
+                    ),
+                }
+            )
+            intelligence = self._run_intelligence(job_id, result, analysis)
+            with self._lock:
+                record = self._jobs.get(job_id)
+                if record is None:
+                    return
+                record.result, record.analysis, record.intelligence = result, analysis, intelligence
+                record.status, record.progress = "completed", 100
+                record.message, record.completed_at, record.updated_at = (
+                    "Project analysis complete",
+                    _now(),
+                    _now(),
+                )
+        except UnsafeProject as exc:
+            self._fail(job_id, "UNSUPPORTED_INPUT", str(exc))
+        except Exception:  # noqa: BLE001
+            logger.exception("project_analysis_failed", extra={"extra_fields": {"job_id": job_id}})
+            self._fail(job_id, "ANALYSIS_UNAVAILABLE", "The project could not be analysed safely.")
 
     def get_status(self, job_id: str) -> IngestionStatusResponse:
         with self._lock:
@@ -249,9 +336,7 @@ class IngestionService:
 
             result = self._build_result(job_id, url, render)
             analysis = self._run_analysis(job_id, result)
-            intelligence = (
-                self._run_intelligence(job_id, result, analysis) if analysis else None
-            )
+            intelligence = self._run_intelligence(job_id, result, analysis) if analysis else None
             with self._lock:
                 record = self._jobs.get(job_id)
                 if record is None:
@@ -296,9 +381,7 @@ class IngestionService:
         try:
             return analyse(result)
         except Exception:  # noqa: BLE001 - analysis must not fail the capture
-            logger.exception(
-                "analysis_failed", extra={"extra_fields": {"job_id": job_id}}
-            )
+            logger.exception("analysis_failed", extra={"extra_fields": {"job_id": job_id}})
             return None
 
     def _run_intelligence(
@@ -307,13 +390,9 @@ class IngestionService:
         """Build recommendations. A failure leaves the findings usable."""
         self._update(job_id, progress=92, message="Preparing recommendations")
         try:
-            return build_intelligence(
-                analysis, result, provider=self._reasoning_provider
-            )
+            return build_intelligence(analysis, result, provider=self._reasoning_provider)
         except Exception:  # noqa: BLE001 - intelligence must not fail the capture
-            logger.exception(
-                "intelligence_failed", extra={"extra_fields": {"job_id": job_id}}
-            )
+            logger.exception("intelligence_failed", extra={"extra_fields": {"job_id": job_id}})
             return None
 
     def _build_result(

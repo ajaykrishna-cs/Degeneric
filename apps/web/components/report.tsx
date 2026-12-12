@@ -67,7 +67,11 @@ export function Report({
   onReset: () => void;
 }) {
   const viewportNames = Object.keys(result.captures);
-  const primaryName = viewportNames.includes("desktop") ? "desktop" : viewportNames[0];
+  const primaryName =
+    (viewportNames.includes("desktop") ? "desktop" : viewportNames[0]) ??
+    Object.keys(result.structure)[0] ??
+    "";
+  const isProject = analysis?.input_type === "project" || result.rendering.engine === "static-source";
   const primaryStyles: SiteStyles | undefined = result.styles[primaryName];
   const primaryStructure = result.structure[primaryName];
   const primaryDom = result.dom[primaryName];
@@ -89,19 +93,25 @@ export function Report({
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="min-w-0">
             <p className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-accent">
-              Capture complete
+            {isProject ? "Project analysis complete" : "Capture complete"}
             </p>
             <h2 className="mt-3 max-w-2xl break-words font-serif text-3xl leading-tight text-ink md:text-4xl">
               {website.title ?? host(website.final_url)}
             </h2>
-            <a
-              href={website.final_url}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="mt-2 inline-block break-all font-mono text-xs text-ink-soft underline decoration-line underline-offset-4 hover:decoration-ink"
-            >
-              {website.final_url}
-            </a>
+            {isProject ? (
+              <p className="mt-2 font-mono text-xs text-ink-soft">
+                {analysis?.project_type ?? "website project"} · {analysis?.project_pages?.length ?? 0} files inspected
+              </p>
+            ) : (
+              <a
+                href={website.final_url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="mt-2 inline-block break-all font-mono text-xs text-ink-soft underline decoration-line underline-offset-4 hover:decoration-ink"
+              >
+                {website.final_url}
+              </a>
+            )}
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" onClick={downloadJson}>
@@ -118,30 +128,62 @@ export function Report({
           </p>
         ) : null}
         <p className="mt-4 font-mono text-[0.65rem] uppercase tracking-[0.18em] text-muted">
-          Captured {timestamp(website.captured_at)} · {result.rendering.engine}
+          {analysis?.input_type === "project" ? "Analysed" : "Captured"} {timestamp(website.captured_at)} · {result.rendering.engine}
           {result.rendering.engine_version ? ` ${result.rendering.engine_version}` : ""} ·{" "}
           {ms(result.rendering.duration_ms)}
         </p>
       </header>
 
-      <Panel index="01" title="Captures" note={`${viewportNames.length} viewports`}>
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          {viewportNames.map((name) => (
-            <CaptureCard
-              key={name}
-              name={name}
-              capture={result.captures[name]}
-              title={website.title ?? host(website.final_url)}
-            />
-          ))}
-        </div>
-        {result.captures[primaryName]?.truncated ? (
-          <p className="mt-4 text-sm text-muted">
-            Full-page image is capped at 8000 px height. The measured page is{" "}
-            {px(result.captures[primaryName].document.height)} tall.
+      {viewportNames.length > 0 ? (
+        <Panel index="01" title="Captures" note={`${viewportNames.length} viewports`}>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            {viewportNames.map((name) => (
+              <CaptureCard
+                key={name}
+                name={name}
+                capture={result.captures[name]}
+                title={website.title ?? host(website.final_url)}
+              />
+            ))}
+          </div>
+          {result.captures[primaryName]?.truncated ? (
+            <p className="mt-4 text-sm text-muted">
+              Full-page image is capped at 8000 px height. The measured page is{" "}
+              {px(result.captures[primaryName].document.height)} tall.
+            </p>
+          ) : null}
+        </Panel>
+      ) : null}
+
+      {isProject ? (
+        <Panel index="01" title="Project analysis" note="Static source inspection">
+          <p className="text-sm leading-relaxed text-muted">
+            Source files were inspected without executing the project. Responsive layout,
+            computed styles, and runtime behavior are unavailable.
           </p>
-        ) : null}
-      </Panel>
+          <ul className="mt-4 list-disc pl-5 text-sm text-ink-soft">
+            {(analysis?.project_pages ?? []).map((page) => <li key={page}>{page}</li>)}
+          </ul>
+          {analysis?.action_prompts?.length ? (
+            <div className="mt-6">
+              <h3 className="font-mono text-[0.65rem] uppercase tracking-[0.18em] text-muted">
+                Actionable prompts
+              </h3>
+              <ul className="mt-2 space-y-3">
+                {analysis.action_prompts.map((prompt, index) => (
+                  <li key={index} className="border border-line p-3 text-sm text-ink-soft">
+                    {prompt}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-muted">
+              No actionable prompts were generated from the available source evidence.
+            </p>
+          )}
+        </Panel>
+      ) : null}
 
       <DesignAnalysisPanel analysis={analysis} />
 
@@ -156,7 +198,7 @@ export function Report({
         </p>
       </div>
 
-      <Panel index="04" title="Page facts" note={`Read at ${primaryName} size`}>
+      <Panel index="04" title="Page facts" note={isProject ? "Read from source" : `Read at ${primaryName} size`}>
         <dl className="grid gap-x-10 md:grid-cols-2">
           <div>
             <Row term="HTTP status" value={website.http_status ?? "—"} />
@@ -167,7 +209,7 @@ export function Report({
           <div>
             <Row
               term="Page size"
-              value={`${Math.round(website.document.width)} × ${Math.round(website.document.height)}`}
+              value={isProject ? "Unavailable in source" : `${Math.round(website.document.width)} × ${Math.round(website.document.height)}`}
             />
             <Row
               term="Elements"
