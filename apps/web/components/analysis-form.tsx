@@ -5,13 +5,19 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Report } from "@/components/report";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { DesignAnalysis, IngestionResult, IngestionStatusResponse } from "@/lib/api";
+import type {
+  DesignAnalysis,
+  DesignIntelligence,
+  IngestionResult,
+  IngestionStatusResponse,
+} from "@/lib/api";
 import {
   ApiError,
   errorMessage,
   getAnalysis,
   getIngestionResult,
   getIngestionStatus,
+  getIntelligence,
   startIngestion,
 } from "@/lib/api";
 import { checkUrl, urlErrorMessage } from "@/lib/url";
@@ -32,6 +38,7 @@ export function AnalysisForm() {
   const [status, setStatus] = useState<IngestionStatusResponse | null>(null);
   const [result, setResult] = useState<IngestionResult | null>(null);
   const [analysis, setAnalysis] = useState<DesignAnalysis | null>(null);
+  const [intelligence, setIntelligence] = useState<DesignIntelligence | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [startedAt, setStartedAt] = useState(0);
@@ -67,6 +74,7 @@ export function AnalysisForm() {
     setStatus(null);
     setResult(null);
     setAnalysis(null);
+    setIntelligence(null);
     setError(null);
     setElapsed(0);
     setStartedAt(Date.now());
@@ -113,6 +121,17 @@ export function AnalysisForm() {
         if (tokenRef.current !== token) return;
         setAnalysis(null);
       }
+
+      // Recommendations are separate again: a failure here leaves the
+      // measured findings and the captured evidence in place.
+      try {
+        const report = await getIntelligence(current.id);
+        if (tokenRef.current !== token) return;
+        setIntelligence(report);
+      } catch {
+        if (tokenRef.current !== token) return;
+        setIntelligence(null);
+      }
       setPhase("done");
     } catch (caught) {
       if (tokenRef.current !== token) return;
@@ -151,6 +170,7 @@ export function AnalysisForm() {
     setStatus(null);
     setResult(null);
     setAnalysis(null);
+    setIntelligence(null);
     setError(null);
     setValue("");
     setElapsed(0);
@@ -205,7 +225,12 @@ export function AnalysisForm() {
 
       {result && phase === "done" ? (
         <div ref={reportRef} className="scroll-mt-6">
-          <Report result={result} analysis={analysis} onReset={reset} />
+          <Report
+            result={result}
+            analysis={analysis}
+            intelligence={intelligence}
+            onReset={reset}
+          />
         </div>
       ) : null}
 

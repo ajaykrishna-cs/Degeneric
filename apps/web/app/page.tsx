@@ -12,7 +12,7 @@ export default function HomePage() {
         <p className="font-mono text-xs uppercase tracking-[0.32em] text-ink">Degeneric</p>
         <div className="flex items-center gap-5">
           <p className="hidden font-mono text-[0.65rem] uppercase tracking-[0.18em] text-muted sm:block">
-            Phase 3 · Design analysis
+            Phase 4 · Design intelligence
           </p>
           <Button asChild variant="ghost" size="sm" className="px-0">
             <a href={REPO_URL} rel="noreferrer noopener" target="_blank">
@@ -35,7 +35,8 @@ export default function HomePage() {
           <p className="mt-8 max-w-xl text-lg leading-relaxed text-ink-soft">
             Degeneric renders a website in a real browser, measures its typography, layout,
             colour and structure, then reports design findings that cite the measurement behind
-            them. Recommendations follow next. No rewriting your code.
+            them. It also explains what those findings mean for this kind of page, and what to
+            change. No rewriting your code.
           </p>
         </section>
 
@@ -59,13 +60,17 @@ export default function HomePage() {
             Measurable problems and design opportunities stay separate. A minimal page is not a
             defect. A popular pattern is not a fault. There is no overall design score.
           </p>
+          <p className="mt-4 text-ink-soft">
+            Recommendations keep the measured finding, the interpretation and the suggested change
+            apart. Each one cites the findings behind it and the research it applies.
+          </p>
         </section>
       </main>
 
       <footer className="mt-24 flex flex-col gap-4 border-t border-line py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
         <p>Degeneric — beyond generic design.</p>
         <p className="font-mono text-[0.65rem] uppercase tracking-[0.18em]">
-          MIT licensed · Phase 3 design analysis
+          MIT licensed · Phase 4 design intelligence
         </p>
       </footer>
     </div>

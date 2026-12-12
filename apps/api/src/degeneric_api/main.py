@@ -21,8 +21,10 @@ Degeneric analyses a website's design and returns evidence-backed findings.
 
 The API renders a public website at desktop and mobile sizes, returns
 metadata, screenshots, structure and computed styles, and analyses those
-measurements into evidence-backed design findings. Recommendations and any AI
-reasoning are not implemented yet.
+measurements into evidence-backed design findings. A separate intelligence
+layer interprets the findings in context and returns recommendations that
+cite them. The deterministic rules always produce a report; a model provider
+is optional and validated before its text is shown.
 """
 
 

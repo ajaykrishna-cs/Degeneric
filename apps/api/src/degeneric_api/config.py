@@ -46,6 +46,21 @@ class Settings(BaseSettings):
     ingestion_max_screenshot_height: int = Field(default=8000, ge=1000, le=20_000)
     ingestion_max_redirects: int = Field(default=5, ge=0, le=20)
 
+    # Design intelligence reasoning (Phase 4). The default is "none": the
+    # deterministic rules build every recommendation. Set the provider name to
+    # "openai_compatible" (or "openai") for any compatible chat-completions
+    # endpoint. A missing key leaves the rules in charge; it never fails a job.
+    ai_provider: str = "none"
+    ai_api_key: str | None = None
+    ai_base_url: str = "https://api.openai.com/v1"
+    ai_model: str = "gpt-4o-mini"
+    ai_timeout_seconds: int = Field(default=20, ge=2, le=120)
+    ai_max_retries: int = Field(default=1, ge=0, le=3)
+    ai_max_output_tokens: int = Field(default=1200, ge=128, le=4000)
+    # Estimated prices per million tokens, used only for the report's cost note.
+    ai_input_cost_per_million: float = Field(default=0.0, ge=0.0)
+    ai_output_cost_per_million: float = Field(default=0.0, ge=0.0)
+
     @property
     def cors_origin_list(self) -> list[str]:
         """CORS origins as a list. ``*`` is allowed for local experiments."""

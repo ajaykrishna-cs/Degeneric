@@ -228,6 +228,135 @@ export interface IngestionResult {
   completed_at: string;
 }
 
+/* ---- Phase 4 design intelligence (mirrors intelligence.py) ---- */
+
+export type WebsiteCategory =
+  | "saas"
+  | "portfolio"
+  | "ecommerce"
+  | "editorial"
+  | "corporate"
+  | "creative_studio"
+  | "blog"
+  | "documentation"
+  | "landing_page"
+  | "other";
+
+export type RecommendationPriority = "critical" | "high" | "medium" | "low";
+export type ImpactLevel = "high" | "medium" | "low";
+export type ImplementationEffort = "small" | "medium" | "large";
+export type Authorship = "rules" | "model";
+export type ReasoningStatus = "not_configured" | "completed" | "failed" | "unavailable";
+
+export interface ContextSignal {
+  kind: "metadata" | "structure" | "page_text" | "url";
+  category: WebsiteCategory;
+  value: string;
+  weight: number;
+  explanation: string;
+}
+
+export interface CategoryEstimate {
+  category: WebsiteCategory;
+  confidence: number;
+  signals: ContextSignal[];
+}
+
+export interface WebsiteContext {
+  primary_category: WebsiteCategory;
+  primary_confidence: number;
+  summary: string;
+  ambiguous: boolean;
+  alternatives: CategoryEstimate[];
+  signals: ContextSignal[];
+  method: "deterministic";
+  limitations: string[];
+}
+
+export interface PrincipleRef {
+  id: string;
+  name: string;
+  source: string;
+  strength: "strong" | "moderate" | "practice";
+}
+
+export interface KeyObservation {
+  text: string;
+  kind: "measured" | "interpretation";
+  finding_ids: string[];
+}
+
+export interface DesignRecommendation {
+  id: string;
+  title: string;
+  dimension: Dimension;
+  finding_ids: string[];
+  measured_observations: string[];
+  affected_elements: string[];
+  interpretation: string;
+  why_it_matters: string;
+  suggested_improvement: string;
+  expected_impact: string;
+  impact: ImpactLevel;
+  priority: RecommendationPriority;
+  priority_reason: string;
+  effort: ImplementationEffort;
+  confidence: number;
+  principles: PrincipleRef[];
+  authored_by: Authorship;
+  context_note: string | null;
+}
+
+export interface ValidationIssue {
+  code: string;
+  message: string;
+  recommendation_id: string | null;
+  action: "rejected" | "flagged" | "downgraded";
+}
+
+export interface RecommendationValidation {
+  checked: string[];
+  issues: ValidationIssue[];
+  rejected: number;
+  flagged: number;
+  notes: string[];
+}
+
+export interface ReasoningInfo {
+  provider: string;
+  model: string | null;
+  status: ReasoningStatus;
+  prompt_version: string | null;
+  calls: number;
+  attempts: number;
+  input_tokens: number;
+  output_tokens: number;
+  estimated_cost_usd: number;
+  latency_ms: number;
+  error: string | null;
+}
+
+export interface IntelligenceSummary {
+  total: number;
+  by_priority: Record<string, number>;
+  by_dimension: Record<string, number>;
+  top_recommendation_ids: string[];
+}
+
+export interface DesignIntelligence {
+  id: string;
+  status: "completed";
+  context: WebsiteContext;
+  key_observations: KeyObservation[];
+  recommendations: DesignRecommendation[];
+  summary: IntelligenceSummary;
+  validation: RecommendationValidation;
+  reasoning: ReasoningInfo;
+  limitations: string[];
+  engine: { name: string; version: string; prompt_versions: Record<string, string> };
+  generated_at: string;
+}
+
 /* ---- Phase 3 design analysis (mirrors design_analysis.py) ---- */
 
 export type Severity = "high" | "medium" | "low";
@@ -364,6 +493,10 @@ export function getAnalysis(id: string): Promise<DesignAnalysis> {
   return request<DesignAnalysis>(`/api/v1/ingestions/${encodeURIComponent(id)}/analysis`);
 }
 
+export function getIntelligence(id: string): Promise<DesignIntelligence> {
+  return request<DesignIntelligence>(`/api/v1/ingestions/${encodeURIComponent(id)}/intelligence`);
+}
+
 /** Turn an API-relative screenshot path into a full URL. */
 export function artifactUrl(path: string | null | undefined): string | null {
   if (!path) return null;
@@ -396,6 +529,8 @@ export function errorMessage(code: string, fallback?: string): string {
       return "The capture failed.";
     case "ANALYSIS_UNAVAILABLE":
       return "The design analysis could not be built for this capture.";
+    case "INTELLIGENCE_UNAVAILABLE":
+      return "The design recommendations could not be built for this capture.";
     default:
       return fallback && fallback.length > 0 ? fallback : "Something went wrong. Try again.";
   }

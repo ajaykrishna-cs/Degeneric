@@ -1,7 +1,9 @@
 # Design Analysis Engine (Phase 3)
 
-Status: Phase 3 complete. Deterministic and heuristic checks only. No model
-calls, no design score, no recommendations.
+Status: Phase 3 complete and unchanged. Deterministic and heuristic checks
+only. No model calls, no design score, no recommendations here.
+Recommendations are a separate layer; see [INTELLIGENCE.md](INTELLIGENCE.md).
+The findings endpoint and the finding meaning stay the same.
 
 ## 1. Where it sits
 
@@ -181,7 +183,8 @@ lists missing viewports and every module note.
 - Contrast compares text colours with the most used background only.
 - The engine does not know intent. A deliberate six-colour palette and an
   accidental one look the same to a threshold.
-- No screenshot pixel analysis, no model reasoning, no recommendations.
+- No screenshot pixel analysis. Interpretation and recommendations live in
+the Phase 4 intelligence layer, not in these modules.
 
 ## 7. Tests
 

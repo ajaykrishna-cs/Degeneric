@@ -44,3 +44,6 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 # The browser extraction script is JavaScript inside a long string; its line
 # length follows the page code, not the Python limit.
 "apps/api/src/degeneric_api/ingestion/extraction.py" = ["E501"]
+# The knowledge base is prose: principle text and advice are written as
+# readable sentences, not wrapped to the Python line limit.
+"apps/api/src/degeneric_api/intelligence/knowledge.py" = ["E501"]

@@ -6,6 +6,7 @@ The shapes follow the shared contract:
 - ``GET /api/v1/ingestions/{id}`` returns the same status object.
 - ``GET /api/v1/ingestions/{id}/result`` returns the evidence once done.
 - ``GET /api/v1/ingestions/{id}/analysis`` returns the Phase 3 findings.
+- ``GET /api/v1/ingestions/{id}/intelligence`` returns the Phase 4 report.
 - ``GET /api/v1/ingestions/{id}/artifacts/{file}.png`` returns a capture.
 """
 
@@ -13,6 +14,7 @@ from typing import Annotated
 
 from degeneric_schemas import (
     DesignAnalysis,
+    DesignIntelligence,
     IngestionRequest,
     IngestionResult,
     IngestionStatusResponse,
@@ -72,6 +74,16 @@ def get_ingestion_result(job_id: str, service: ServiceDep) -> IngestionResult:
 def get_design_analysis(job_id: str, service: ServiceDep) -> DesignAnalysis:
     """Return measured design findings. 409 until the capture completes."""
     return service.get_analysis(job_id)
+
+
+@router.get(
+    "/{job_id}/intelligence",
+    response_model=DesignIntelligence,
+    summary="Get design intelligence and recommendations",
+)
+def get_design_intelligence(job_id: str, service: ServiceDep) -> DesignIntelligence:
+    """Return recommendations with their evidence. 409 until the capture completes."""
+    return service.get_intelligence(job_id)
 
 
 @router.get(

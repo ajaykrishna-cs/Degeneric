@@ -1,6 +1,10 @@
 # Design Evaluation Framework
 
-Status: Phase 3. The measurable checks are implemented in `apps/api/src/degeneric_api/analysis/`. See [ANALYSIS.md](ANALYSIS.md) for the exact thresholds. Subjective findings and recommendations arrive in Phase 4.
+Status: Phase 4. The measurable checks are implemented in
+`apps/api/src/degeneric_api/analysis/`; see [ANALYSIS.md](ANALYSIS.md) for the
+exact thresholds. The interpretation and recommendation layer is in
+`apps/api/src/degeneric_api/intelligence/`; see [INTELLIGENCE.md](INTELLIGENCE.md)
+and [DESIGN_KNOWLEDGE.md](DESIGN_KNOWLEDGE.md).
 
 ## 1. Principles
 

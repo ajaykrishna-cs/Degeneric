@@ -290,10 +290,25 @@ def test_api_flow_end_to_end() -> None:
         assert body["summary"]["total"] == len(body["findings"])
         assert body["engine"]["version"]
 
+        # Phase 4 runs after the analysis and is served from its own endpoint.
+        intelligence = client.get(f"/api/v1/ingestions/{job_id}/intelligence")
+        assert intelligence.status_code == 200
+        extra = intelligence.json()
+        assert extra["status"] == "completed"
+        assert extra["engine"]["name"] == "degeneric-intelligence"
+        assert extra["reasoning"]["status"] == "not_configured"
+        assert extra["validation"]["checked"]
+        assert extra["summary"]["total"] == len(extra["recommendations"])
+        for recommendation in extra["recommendations"]:
+            assert set(recommendation["finding_ids"]) <= {
+                finding["id"] for finding in body["findings"]
+            }
+
         assert client.get(f"/api/v1/ingestions/{job_id}/artifacts/../secret.png").status_code == 404
         assert client.get("/api/v1/ingestions/unknown").status_code == 404
         assert client.get("/api/v1/ingestions/unknown/result").status_code == 404
         assert client.get("/api/v1/ingestions/unknown/analysis").status_code == 404
+        assert client.get("/api/v1/ingestions/unknown/intelligence").status_code == 404
 
 
 def test_api_returns_structured_error_for_bad_input() -> None:

@@ -15,8 +15,8 @@ const STAGES = [
     live: true,
   },
   {
-    label: "Report",
-    body: "Keep only findings that cite evidence, and state what was not checked.",
+    label: "Interpret",
+    body: "Name the likely page context, explain what the findings mean and what to change.",
     live: true,
   },
 ];

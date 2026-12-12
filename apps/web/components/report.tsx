@@ -1,8 +1,15 @@
 "use client";
 
 import { DesignAnalysisPanel } from "@/components/design-analysis";
+import { DesignIntelligencePanel } from "@/components/design-intelligence";
 import { Button } from "@/components/ui/button";
-import type { CaptureInfo, DesignAnalysis, IngestionResult, SiteStyles } from "@/lib/api";
+import type {
+  CaptureInfo,
+  DesignAnalysis,
+  DesignIntelligence,
+  IngestionResult,
+  SiteStyles,
+} from "@/lib/api";
 import { artifactUrl } from "@/lib/api";
 import { familyName, host, label, ms, px, readableOn, timestamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -51,10 +58,12 @@ function Row({ term, value }: { term: string; value: React.ReactNode }) {
 export function Report({
   result,
   analysis,
+  intelligence,
   onReset,
 }: {
   result: IngestionResult;
   analysis: DesignAnalysis | null;
+  intelligence: DesignIntelligence | null;
   onReset: () => void;
 }) {
   const viewportNames = Object.keys(result.captures);
@@ -136,6 +145,8 @@ export function Report({
 
       <DesignAnalysisPanel analysis={analysis} />
 
+      <DesignIntelligencePanel intelligence={intelligence} analysis={analysis} />
+
       <div className="mt-16 flex flex-wrap items-baseline justify-between gap-3 border-b border-line pb-2">
         <h2 className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-ink">
           Technical evidence
@@ -145,7 +156,7 @@ export function Report({
         </p>
       </div>
 
-      <Panel index="03" title="Page facts" note={`Read at ${primaryName} size`}>
+      <Panel index="04" title="Page facts" note={`Read at ${primaryName} size`}>
         <dl className="grid gap-x-10 md:grid-cols-2">
           <div>
             <Row term="HTTP status" value={website.http_status ?? "—"} />
@@ -177,11 +188,11 @@ export function Report({
         ) : null}
       </Panel>
 
-      {primaryStyles ? <TypographyPanel styles={primaryStyles} index="04" /> : null}
-      {primaryStyles ? <ColorPanel styles={primaryStyles} index="05" /> : null}
-      {primaryStructure ? <StructurePanel structure={primaryStructure} index="06" /> : null}
-      {primaryStyles ? <LayoutPanel styles={primaryStyles} index="07" /> : null}
-      {primaryStyles ? <ImageryPanel styles={primaryStyles} index="08" /> : null}
+      {primaryStyles ? <TypographyPanel styles={primaryStyles} index="05" /> : null}
+      {primaryStyles ? <ColorPanel styles={primaryStyles} index="06" /> : null}
+      {primaryStructure ? <StructurePanel structure={primaryStructure} index="07" /> : null}
+      {primaryStyles ? <LayoutPanel styles={primaryStyles} index="08" /> : null}
+      {primaryStyles ? <ImageryPanel styles={primaryStyles} index="09" /> : null}
 
       <section className="mt-16 border-t border-line pt-5">
         <p className="max-w-2xl text-sm leading-relaxed text-muted">

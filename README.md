@@ -20,7 +20,7 @@ Degeneric answers with evidence, not with an opinion.
 
 ## Current status
 
-**Phase 3 — Design analysis engine.** Complete.
+**Phase 4 — Design intelligence and recommendations.** Complete.
 
 What works today:
 
@@ -28,10 +28,13 @@ What works today:
 - A real browser capture at desktop 1440×900 and mobile 390×844.
 - Full-page screenshots, page metadata, structure, typography, colour, layout, imagery and DOM counts.
 - Nine analysis dimensions with evidence-backed findings, severity and confidence.
+- A website-context estimate, kept with its confidence and alternatives.
+- Recommendations that cite the findings behind them, with priority, effort, expected impact and research sources.
+- A deterministic rules path that always works, and an optional model provider whose text is validated before it is shown.
 - Live progress, cancel, error states and a report you can download as JSON.
 - SSRF protection: DNS checks, private and metadata address blocking, redirect re-checks and host pinning.
 
-What is not built yet: recommendations, AI reasoning, screenshot or source-code input, and any overall design score.
+What is not built yet: screenshot or source-code input, report history, and any overall design score.
 
 ## Repository layout
 
@@ -45,7 +48,8 @@ Degeneric/
 │   └── api/                     # FastAPI backend
 │       ├── src/degeneric_api/   # Package: main, config, core, api routes
 │       │   ├── ingestion/       # Capture: renderer, extraction, service
-│       │   └── analysis/        # Phase 3: one module per dimension
+│       │   ├── analysis/        # Phase 3: one module per dimension
+│       │   └── intelligence/    # Phase 4: context, rules, providers, validation
 │       └── tests/               # Pytest tests
 ├── packages/
 │   └── schemas/                 # Shared Pydantic contracts
@@ -54,6 +58,8 @@ Degeneric/
 │   ├── PRODUCT_SPEC.md
 │   ├── DESIGN_FRAMEWORK.md
 │   ├── ANALYSIS.md
+│   ├── INTELLIGENCE.md
+│   ├── DESIGN_KNOWLEDGE.md
 │   └── DATA_MODELS.md
 ├── tests/                       # Cross-service and end-to-end tests (empty)
 ├── .env.example
@@ -155,6 +161,8 @@ call the API on another host.
 - [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) — mission, users, scope, non-goals.
 - [docs/DESIGN_FRAMEWORK.md](docs/DESIGN_FRAMEWORK.md) — evaluation principles and dimensions.
 - [docs/ANALYSIS.md](docs/ANALYSIS.md) — Phase 3 engine, checks, thresholds and limits.
+- [docs/INTELLIGENCE.md](docs/INTELLIGENCE.md) — Phase 4 context, rules, model provider and validation.
+- [docs/DESIGN_KNOWLEDGE.md](docs/DESIGN_KNOWLEDGE.md) — the research behind each recommendation.
 - [docs/DATA_MODELS.md](docs/DATA_MODELS.md) — contracts and validation rules.
 
 ## Roadmap
@@ -162,7 +170,7 @@ call the API on another host.
 - [x] Phase 1 — Foundation.
 - [x] Phase 2 — Website ingestion and rendering.
 - [x] Phase 3 — Design analysis engine.
-- [ ] Phase 4 — Design intelligence and recommendations.
+- [x] Phase 4 — Design intelligence and recommendations.
 - [ ] Phase 5 — Screenshot and source-code input.
 - [ ] Phase 6 — Evaluation and reliability.
 - [ ] Phase 7 — Public release.
@@ -172,7 +180,7 @@ call the API on another host.
 - **Intentionality over trends.** A common pattern is not a defect.
 - **Evidence over assumptions.** No finding without evidence.
 - **Distinctiveness over uniformity.** No single house style.
-- **Useful criticism over scoring.** Say what to change and why.
+- **Useful criticism over scoring.** Say what to change, why it matters and how to check it.
 - **Accessibility matters.** Distinctiveness never excuses an unusable page.
 
 ## License

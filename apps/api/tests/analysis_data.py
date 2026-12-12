@@ -257,6 +257,9 @@ def make_result(
     mobile: dict[str, Any] | None = None,
     language: str | None = "en",
     with_data: bool = True,
+    title: str = "Example",
+    description: str | None = None,
+    final_url: str = "https://example.com/",
 ):
     """Build a validated ``IngestionResult`` from two controlled extractions."""
     from degeneric_schemas import IngestionResult
@@ -283,7 +286,7 @@ def make_result(
                 "truncated": False,
                 "document": {"width": width, "height": 3000},
                 "http_status": 200,
-                "final_url": "https://example.com/",
+                "final_url": final_url,
                 "captured_at": now.isoformat(),
             }
         structure["desktop"] = desktop_payload["structure"]
@@ -297,9 +300,10 @@ def make_result(
         {
             "id": "job",
             "website": {
-                "original_url": "https://example.com/",
-                "final_url": "https://example.com/",
-                "title": "Example",
+                "original_url": final_url,
+                "final_url": final_url,
+                "title": title,
+                "description": description,
                 "language": language,
                 "document": {"width": 1440, "height": 3000},
                 "captured_at": now.isoformat(),

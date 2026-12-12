@@ -27,6 +27,7 @@ from uuid import uuid4
 from degeneric_schemas import (
     CaptureInfo,
     DesignAnalysis,
+    DesignIntelligence,
     DocumentSize,
     IngestionErrorInfo,
     IngestionResult,
@@ -46,11 +47,14 @@ from degeneric_api.core.errors import (
     AppError,
     IngestionFailedError,
     IngestionNotReadyError,
+    IntelligenceUnavailableError,
     NotFoundError,
     RenderFailedError,
 )
 from degeneric_api.ingestion.renderer import BrowserRenderer, RenderResult
 from degeneric_api.ingestion.ssrf import ALLOWED_PORTS, UrlGuard, normalise_url
+from degeneric_api.intelligence import build_intelligence, get_provider
+from degeneric_api.intelligence.providers import ReasoningProvider
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +84,7 @@ class _JobRecord:
     error: IngestionErrorInfo | None = None
     result: IngestionResult | None = None
     analysis: DesignAnalysis | None = None
+    intelligence: DesignIntelligence | None = None
 
     def response(self) -> IngestionStatusResponse:
         return IngestionStatusResponse(
@@ -106,9 +111,14 @@ class IngestionService:
         settings: Settings,
         renderer_factory: RendererFactory | None = None,
         storage_root: Path | None = None,
+        reasoning_provider: ReasoningProvider | None = None,
     ) -> None:
         self.settings = settings
         self._renderer_factory = renderer_factory or (lambda current: BrowserRenderer(current))
+        # ``None`` is a valid value: the deterministic rules build the report.
+        self._reasoning_provider = (
+            reasoning_provider if reasoning_provider is not None else get_provider(settings)
+        )
         self._jobs: dict[str, _JobRecord] = {}
         self._lock = threading.Lock()
         self._executor = ThreadPoolExecutor(
@@ -182,6 +192,25 @@ class IngestionService:
                 )
             return record.analysis
 
+    def get_intelligence(self, job_id: str) -> DesignIntelligence:
+        """Return the recommendations built after the analysis completed."""
+        with self._lock:
+            record = self._jobs.get(job_id)
+            if record is None:
+                raise NotFoundError("Ingestion job not found.")
+            if record.status == "failed":
+                raise IngestionFailedError(
+                    record.error.message if record.error else "Ingestion failed.",
+                    details={"error": record.error.model_dump() if record.error else None},
+                )
+            if record.status != "completed":
+                raise IngestionNotReadyError("The ingestion has not completed yet.")
+            if record.intelligence is None:
+                raise IntelligenceUnavailableError(
+                    "The design recommendations could not be built for this capture."
+                )
+            return record.intelligence
+
     def artifact_path(self, job_id: str, filename: str) -> Path:
         with self._lock:
             if job_id not in self._jobs:
@@ -220,12 +249,16 @@ class IngestionService:
 
             result = self._build_result(job_id, url, render)
             analysis = self._run_analysis(job_id, result)
+            intelligence = (
+                self._run_intelligence(job_id, result, analysis) if analysis else None
+            )
             with self._lock:
                 record = self._jobs.get(job_id)
                 if record is None:
                     return
                 record.result = result
                 record.analysis = analysis
+                record.intelligence = intelligence
                 record.status = "completed"
                 record.progress = 100
                 record.message = "Ingestion complete"
@@ -265,6 +298,21 @@ class IngestionService:
         except Exception:  # noqa: BLE001 - analysis must not fail the capture
             logger.exception(
                 "analysis_failed", extra={"extra_fields": {"job_id": job_id}}
+            )
+            return None
+
+    def _run_intelligence(
+        self, job_id: str, result: IngestionResult, analysis: DesignAnalysis
+    ) -> DesignIntelligence | None:
+        """Build recommendations. A failure leaves the findings usable."""
+        self._update(job_id, progress=92, message="Preparing recommendations")
+        try:
+            return build_intelligence(
+                analysis, result, provider=self._reasoning_provider
+            )
+        except Exception:  # noqa: BLE001 - intelligence must not fail the capture
+            logger.exception(
+                "intelligence_failed", extra={"extra_fields": {"job_id": job_id}}
             )
             return None
 
