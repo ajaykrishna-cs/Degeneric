@@ -81,6 +81,13 @@ from degeneric_schemas.intelligence import (
     WebsiteCategory,
     WebsiteContext,
 )
+from degeneric_schemas.multi_analysis import (
+    MultiAnalysisRequest,
+    MultiPageComparison,
+    MultiPageFinding,
+    MultiPagePage,
+    MultiPageResult,
+)
 from degeneric_schemas.report import AnalysisReport, EngineInfo, InputRef
 from degeneric_schemas.screenshot import (
     ScreenshotAsset,
@@ -157,6 +164,11 @@ __all__ = [
     "FindingKind",
     "InputRef",
     "ModuleStatus",
+    "MultiAnalysisRequest",
+    "MultiPageComparison",
+    "MultiPageFinding",
+    "MultiPagePage",
+    "MultiPageResult",
     "Priority",
     "Recommendation",
     "ScreenshotAsset",

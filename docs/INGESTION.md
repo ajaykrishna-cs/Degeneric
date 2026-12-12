@@ -309,3 +309,30 @@ page says so and offers a new capture.
 - Jobs are in memory and expire. There is no report history.
 - No rate limit yet. Put the API behind a gateway before public deployment.
 - Only default ports 80/443. Sites on other ports are rejected by design.
+- Multi-page URL comparisons are documented below; each URL still uses the
+  same DNS, request, timeout and browser protections as an individual capture.
+
+## 10. Multi-page analysis
+
+Submit two to five URLs to `POST /api/v1/multi-analysis`:
+
+```json
+{ "urls": ["https://example.com/", "https://example.com/pricing"] }
+```
+
+The endpoint validates each URL with the existing SSRF guard, starts the
+ordinary ingestion and nine-dimension analysis for every page, and then runs a
+cross-page comparison. It returns each page's `result`, `analysis`, and
+`intelligence` together with a `comparison` object containing `findings`, a
+summary, limitations, and coding prompts. Each cross-page finding has
+`analysis_method: "multi_page"`, measured evidence, `pages_affected`, and any
+related individual finding IDs.
+
+The comparison checks heading typography, dominant accent colors, repeated
+navigation order, median container widths, repeated spacing, and median corner
+radii. It uses 15% heading-size and 20% container/spacing tolerances. Explicit `dark`, `light`,
+or `theme-*` signals suppress accent-color mismatch findings. The endpoint
+rejects malformed or duplicate URLs and lists outside the 2–5 page limit. If
+any page fails, it returns an error and skips comparison instead of presenting
+a partial set as complete. This endpoint waits for the normal capture jobs to
+finish, so response time depends on all submitted pages.

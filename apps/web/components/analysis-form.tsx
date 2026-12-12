@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Report } from "@/components/report";
+import { MultiPageReport } from "@/components/multi-page-report";
 import { ScreenshotReportView } from "@/components/screenshot-report";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +12,7 @@ import type {
   DesignIntelligence,
   IngestionResult,
   IngestionStatusResponse,
+  MultiPageResult,
   ScreenshotReport,
   ScreenshotStatusResponse,
 } from "@/lib/api";
@@ -24,6 +26,7 @@ import {
   getScreenshotReport,
   getScreenshotStatus,
   startIngestion,
+  startMultiAnalysis,
   startProject,
   startScreenshot,
 } from "@/lib/api";
@@ -31,7 +34,7 @@ import { checkScreenshotFile, screenshotErrorMessage, fileSizeLabel } from "@/li
 import { checkUrl, urlErrorMessage } from "@/lib/url";
 
 type Phase = "idle" | "starting" | "running" | "done" | "error";
-type Mode = "url" | "screenshot" | "project";
+type Mode = "url" | "screenshot" | "project" | "multi";
 
 const POLL_INTERVAL_MS = 1200;
 const CLIENT_TIMEOUT_MS = 120_000;
@@ -53,6 +56,8 @@ export function AnalysisForm() {
     null,
   );
   const [result, setResult] = useState<IngestionResult | null>(null);
+  const [multiResult, setMultiResult] = useState<MultiPageResult | null>(null);
+  const [multiUrls, setMultiUrls] = useState("");
   const [analysis, setAnalysis] = useState<DesignAnalysis | null>(null);
   const [intelligence, setIntelligence] = useState<DesignIntelligence | null>(null);
   const [shotReport, setShotReport] = useState<ScreenshotReport | null>(null);
@@ -61,12 +66,14 @@ export function AnalysisForm() {
   const [startedAt, setStartedAt] = useState(0);
 
   const tokenRef = useRef(0);
+  const multiAbortRef = useRef<AbortController | null>(null);
   const reportRef = useRef<HTMLDivElement | null>(null);
   const busy = phase === "starting" || phase === "running";
 
   useEffect(() => {
     return () => {
       tokenRef.current += 1;
+      multiAbortRef.current?.abort();
     };
   }, []);
 
@@ -98,6 +105,7 @@ export function AnalysisForm() {
   function clearResults() {
     setStatus(null);
     setResult(null);
+    setMultiResult(null);
     setAnalysis(null);
     setIntelligence(null);
     setShotReport(null);
@@ -278,9 +286,47 @@ export function AnalysisForm() {
     }
   }
 
+  async function runMultiAnalysis(urls: string[]) {
+    const token = tokenRef.current + 1;
+    tokenRef.current = token;
+    setPhase("starting");
+    clearResults();
+    setElapsed(0);
+    setStartedAt(Date.now());
+    const controller = new AbortController();
+    multiAbortRef.current = controller;
+    try {
+      setPhase("running");
+      const report = await startMultiAnalysis(urls, controller.signal);
+      if (tokenRef.current !== token) return;
+      setMultiResult(report);
+      setPhase("done");
+    } catch (caught) {
+      if (tokenRef.current !== token) return;
+      setError(
+        caught instanceof ApiError
+          ? caught.code === "NETWORK_ERROR" ? "The multi-page request was interrupted or the API could not be reached." : caught.message
+          : "The pages could not be compared. Try again.",
+      );
+      setPhase("error");
+    } finally {
+      if (multiAbortRef.current === controller) multiAbortRef.current = null;
+    }
+  }
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    if (mode === "multi") {
+      const urls = multiUrls.split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
+      if (urls.length < 2 || urls.length > 5) {
+        setError("Enter between 2 and 5 page URLs, one per line.");
+        setPhase("error");
+        return;
+      }
+      void runMultiAnalysis(urls);
+      return;
+    }
     if (mode === "screenshot" || mode === "project") {
       if (!file) {
         setError(mode === "screenshot" ? screenshotErrorMessage("empty") : "Choose a ZIP project first.");
@@ -351,6 +397,7 @@ export function AnalysisForm() {
   function switchMode(next: Mode) {
     if (busy || next === mode) return;
     tokenRef.current += 1;
+    multiAbortRef.current?.abort();
     setMode(next);
     setFile(null);
     clearResults();
@@ -359,6 +406,7 @@ export function AnalysisForm() {
 
   function cancel() {
     tokenRef.current += 1;
+    multiAbortRef.current?.abort();
     setPhase("idle");
     setStatus(null);
     setError(null);
@@ -366,6 +414,7 @@ export function AnalysisForm() {
 
   function reset() {
     tokenRef.current += 1;
+    multiAbortRef.current?.abort();
     setPhase("idle");
     clearResults();
     setValue("");
@@ -374,22 +423,33 @@ export function AnalysisForm() {
   }
 
   const progressTitle =
-    mode === "screenshot" ? "Reading the image" : mode === "project" ? "Inspecting project" : status ? "Capturing" : "Connecting";
+    mode === "multi"
+      ? "Comparing pages"
+      : mode === "screenshot"
+        ? "Reading the image"
+        : mode === "project"
+          ? "Inspecting project"
+          : status
+            ? "Capturing"
+            : "Connecting";
   const progressDetail =
     status && "message" in status && status.message
       ? status.message
-      : mode === "screenshot"
+      : mode === "multi"
+        ? `${multiUrls.split(/\r?\n/).filter((url) => url.trim()).length} pages submitted`
+        : mode === "screenshot"
         ? (file?.name ?? "")
         : (status && "original_url" in status ? status.original_url : "");
 
   return (
     <div>
-      <div role="tablist" aria-label="Input type" className="flex gap-6 border-b border-line">
+      <div role="tablist" aria-label="Input type" className="flex flex-wrap gap-x-6 border-b border-line">
         {(
           [
             ["url", "Analyse URL"],
             ["screenshot", "Analyse screenshot"],
             ["project", "Analyse project"],
+            ["multi", "Multi-page URLs"],
           ] as [Mode, string][]
         ).map(([key, label]) => (
           <button
@@ -448,6 +508,30 @@ export function AnalysisForm() {
                   expire after one hour.
                 </p>
               )}
+            </div>
+          </>
+        ) : mode === "multi" ? (
+          <>
+            <label htmlFor={`${inputId}-multi`} className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-muted">
+              Multi-page URL analysis
+            </label>
+            <textarea
+              id={`${inputId}-multi`}
+              value={multiUrls}
+              onChange={(event) => setMultiUrls(event.target.value)}
+              placeholder={"https://example.com/\nhttps://example.com/pricing"}
+              rows={5}
+              disabled={busy}
+              aria-invalid={Boolean(error)}
+              className="mt-3 w-full resize-y border border-line bg-paper px-3 py-3 font-mono text-sm text-ink outline-none placeholder:text-muted focus:border-accent"
+            />
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className={error ? "text-sm text-accent" : "text-sm text-muted"} role={error ? "alert" : undefined}>
+                {error ?? "Enter 2–5 pages from the same site, one URL per line. Each page is captured and analyzed separately before comparison."}
+              </p>
+              <Button type="submit" className="shrink-0" disabled={busy}>
+                {busy ? "Comparing…" : "Compare pages"}
+              </Button>
             </div>
           </>
         ) : (
@@ -555,6 +639,8 @@ export function AnalysisForm() {
             title={progressTitle}
             detail={progressDetail}
             status={status}
+            indeterminate={mode === "multi"}
+            showCancel={mode !== "multi"}
             elapsed={elapsed}
             onCancel={cancel}
           />
@@ -565,6 +651,8 @@ export function AnalysisForm() {
         <div ref={reportRef} className="scroll-mt-6">
           {shotReport ? (
             <ScreenshotReportView report={shotReport} onReset={reset} />
+          ) : multiResult ? (
+            <MultiPageReport report={multiResult} onReset={reset} />
           ) : result ? (
             <Report
               result={result}
@@ -579,12 +667,14 @@ export function AnalysisForm() {
       {phase === "error" && !busy ? (
         <div className="mt-8 border border-accent/40 bg-accent/5 px-5 py-4">
           <p className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-accent">
-            {mode === "screenshot" ? "Image stopped" : "Capture stopped"}
+            {mode === "screenshot" ? "Image stopped" : mode === "multi" ? "Comparison stopped" : "Capture stopped"}
           </p>
           <p className="mt-2 max-w-xl text-sm text-ink-soft">
             {mode === "screenshot"
               ? "Nothing was analysed. Check the image and try again."
-              : "Nothing was analysed. Check the address or try another site."}
+              : mode === "multi"
+                ? "The page set could not be compared. Review the URLs and try again."
+                : "Nothing was analysed. Check the address or try another site."}
           </p>
         </div>
       ) : null}
@@ -596,12 +686,16 @@ function ProcessingPanel({
   title,
   detail,
   status,
+  indeterminate,
+  showCancel = true,
   elapsed,
   onCancel,
 }: {
   title: string;
   detail: string;
   status: IngestionStatusResponse | ScreenshotStatusResponse | null;
+  indeterminate?: boolean;
+  showCancel?: boolean;
   elapsed: number;
   onCancel: () => void;
 }) {
@@ -611,32 +705,34 @@ function ProcessingPanel({
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-line px-5 py-4">
         <p className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-ink">{title}</p>
         <p className="font-mono text-[0.65rem] uppercase tracking-[0.18em] text-muted">
-          {String(Math.round(progress)).padStart(2, "0")}% · {elapsed}s
+          {indeterminate ? `Working · ${elapsed}s` : `${String(Math.round(progress)).padStart(2, "0")}% · ${elapsed}s`}
         </p>
       </div>
       <div className="px-5 py-5">
         <div
           className="h-0.5 w-full bg-line"
           role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(progress)}
+          aria-valuemin={indeterminate ? undefined : 0}
+          aria-valuemax={indeterminate ? undefined : 100}
+          aria-valuenow={indeterminate ? undefined : Math.round(progress)}
           aria-label="Analysis progress"
         >
           <div
-            className="h-full bg-accent transition-[width] duration-500 ease-out"
-            style={{ width: `${Math.max(progress, 2)}%` }}
+            className={indeterminate ? "h-full w-2/5 animate-pulse bg-accent" : "h-full bg-accent transition-[width] duration-500 ease-out"}
+            style={indeterminate ? undefined : { width: `${Math.max(progress, 2)}%` }}
           />
         </div>
         <p className="mt-4 text-sm text-ink-soft">
-          {status?.message ?? "Checking the input and starting the analysis."}
+          {status?.message ?? (indeterminate ? "Rendering each page, running individual analyses, and comparing shared patterns." : "Checking the input and starting the analysis.")}
         </p>
         <p className="mt-1 break-all font-mono text-[0.65rem] text-muted">{detail}</p>
-        <div className="mt-5">
-          <Button type="button" variant="outline" size="sm" onClick={onCancel}>
-            Cancel
-          </Button>
-        </div>
+        {showCancel ? (
+          <div className="mt-5">
+            <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+              Cancel
+            </Button>
+          </div>
+        ) : null}
       </div>
     </section>
   );

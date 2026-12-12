@@ -38,6 +38,12 @@ METADATA_JS = r"""() => {
     charset: document.characterSet ? String(document.characterSet).slice(0, 40) : null,
     favicon_url: absolute(icon?.getAttribute('href')),
     viewport_meta: document.querySelector('meta[name="viewport"]')?.content?.slice(0, 300) || null,
+    theme_hint: [
+      document.documentElement.dataset.theme,
+      document.body?.dataset.theme,
+      document.documentElement.className,
+      document.body?.className
+    ].filter(Boolean).join(' ').slice(0, 300) || null,
     document: {
       width: Math.round(Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth || 0)),
       height: Math.round(Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0))

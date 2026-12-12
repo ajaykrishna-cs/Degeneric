@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from degeneric_api.api.routes import health, ingestion, screenshots
+from degeneric_api.api.routes import health, ingestion, multi_analysis, screenshots
 from degeneric_api.config import Settings, get_settings
 from degeneric_api.core.errors import register_exception_handlers
 from degeneric_api.core.logging import setup_logging
@@ -75,6 +75,7 @@ def create_app(
 
     app.include_router(health.router)
     app.include_router(ingestion.router)
+    app.include_router(multi_analysis.router)
     app.include_router(screenshots.router)
 
     logger.info("app_started", extra={"extra_fields": {"version": current.version}})

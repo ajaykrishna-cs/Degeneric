@@ -200,6 +200,7 @@ export interface WebsiteMetadata {
   charset: string | null;
   favicon_url: string | null;
   viewport_meta: string | null;
+  theme_hint?: string | null;
   http_status: number | null;
   redirect_count: number;
   document: DocumentSize;
@@ -226,6 +227,30 @@ export interface IngestionResult {
   dom: Record<string, DomStats>;
   rendering: RenderingInfo;
   completed_at: string;
+}
+
+export interface MultiPageFinding {
+  id: string;
+  dimension: Dimension;
+  title: string;
+  description: string;
+  severity: Severity;
+  confidence: number;
+  analysis_method: "multi_page";
+  evidence: FindingEvidence;
+  limitations: string | null;
+  pages_affected: string[];
+  related_finding_ids: string[];
+}
+
+export interface MultiPageResult {
+  pages: { result: IngestionResult; analysis: DesignAnalysis; intelligence: DesignIntelligence | null }[];
+  comparison: {
+    findings: MultiPageFinding[];
+    summary: AnalysisSummary;
+    limitations: string[];
+    action_prompts: string[];
+  };
 }
 
 /* ---- Phase 4 design intelligence (mirrors intelligence.py) ---- */
@@ -542,6 +567,14 @@ export function startIngestion(url: string): Promise<IngestionStatusResponse> {
   return request<IngestionStatusResponse>("/api/v1/ingestions", {
     method: "POST",
     body: JSON.stringify({ url }),
+  });
+}
+
+export function startMultiAnalysis(urls: string[], signal?: AbortSignal): Promise<MultiPageResult> {
+  return request<MultiPageResult>("/api/v1/multi-analysis", {
+    method: "POST",
+    body: JSON.stringify({ urls }),
+    signal,
   });
 }
 

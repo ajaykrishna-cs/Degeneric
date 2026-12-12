@@ -327,6 +327,7 @@ class PageMetadata(DegenericModel):
     charset: str | None = Field(default=None, max_length=40)
     favicon_url: str | None = Field(default=None, max_length=2048)
     viewport_meta: str | None = Field(default=None, max_length=300)
+    theme_hint: str | None = Field(default=None, max_length=300)
     http_status: int | None = Field(default=None, ge=100, le=599)
     redirect_count: int = Field(default=0, ge=0, le=20)
     document: DocumentSize

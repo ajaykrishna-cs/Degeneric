@@ -214,7 +214,7 @@ class IngestionService:
                         update={
                             "notes": [
                                 *analysis.data_quality.notes,
-                        "Static source only. Responsive layout and computed styles "
+                                "Static source only. Responsive layout and computed styles "
                                 "are unavailable.",
                             ]
                         }
@@ -440,6 +440,7 @@ class IngestionService:
             charset=_clean(meta.get("charset")),
             favicon_url=_clean(meta.get("favicon_url")),
             viewport_meta=_clean(meta.get("viewport_meta")),
+            theme_hint=_clean(meta.get("theme_hint")),
             http_status=primary.http_status,
             redirect_count=primary.redirect_count,
             document=DocumentSize(

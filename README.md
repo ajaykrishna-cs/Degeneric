@@ -6,6 +6,10 @@ Degeneric is an open-source website design intelligence platform. It analyses a 
 
 It gives analysis and recommendations. It does not modify or rewrite website source code.
 
+Degeneric also supports **multi-page URL analysis**: submit 2–5 pages from a
+site to compare their typography, accent colors, repeated navigation, container
+widths, and component radii alongside each page's normal report.
+
 ---
 
 ## The problem

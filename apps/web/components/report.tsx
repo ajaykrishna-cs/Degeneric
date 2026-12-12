@@ -60,11 +60,13 @@ export function Report({
   analysis,
   intelligence,
   onReset,
+  showReset = true,
 }: {
   result: IngestionResult;
   analysis: DesignAnalysis | null;
   intelligence: DesignIntelligence | null;
   onReset: () => void;
+  showReset?: boolean;
 }) {
   const viewportNames = Object.keys(result.captures);
   const primaryName =
@@ -117,9 +119,11 @@ export function Report({
             <Button type="button" variant="outline" size="sm" onClick={downloadJson}>
               Download JSON
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={onReset}>
-              New analysis
-            </Button>
+            {showReset ? (
+              <Button type="button" variant="outline" size="sm" onClick={onReset}>
+                New analysis
+              </Button>
+            ) : null}
           </div>
         </div>
         {website.description ? (
@@ -246,9 +250,11 @@ export function Report({
           <Button type="button" variant="outline" size="sm" onClick={downloadJson}>
             Download JSON
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={onReset}>
-            Clear
-          </Button>
+          {showReset ? (
+            <Button type="button" variant="ghost" size="sm" onClick={onReset}>
+              Clear
+            </Button>
+          ) : null}
         </div>
       </section>
     </div>

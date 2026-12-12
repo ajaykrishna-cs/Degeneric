@@ -185,6 +185,23 @@ lists missing viewports and every module note.
 - Contrast compares text colours with the most used background only.
 - The engine does not know intent. A deliberate six-colour palette and an
   accidental one look the same to a threshold.
+- Multi-page comparison is a separate pass over 2–5 individually captured
+  pages. It compares desktop H1 styles, dominant accent colours, captured
+  navigation labels/order, median container widths, repeated spacing values,
+  and median corner radii. Size and width/spacing checks use 15% and 20%
+  tolerances. Explicit `dark`, `light` or `theme-*` hints suppress
+  accent-colour findings.
+- Multi-page mode assumes the submitted pages share a site and repeated
+  navigation. Separate products or templates can differ intentionally; each
+  cross-page finding carries this limitation and a confidence estimate.
+- Dynamic interactions, icon semantics, hover/active states, and screenshot
+  pixel differences are not compared across pages. Missing measurements do
+  not count as consistent.
+- Navigation comparisons support review against WCAG 2.2 SC 3.2.3, which
+  covers the relative order of repeated navigation, and SC 3.2.4, which covers
+  consistent identification of repeated functionality. This is not a WCAG
+  conformance audit. See the W3C's [consistent navigation guidance](https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation)
+  and [consistent identification guidance](https://www.w3.org/WAI/WCAG22/Understanding/consistent-identification).
 - No screenshot pixel analysis in this engine. An uploaded image runs a
   separate pixel pipeline that produces the same finding contract; see
   [SCREENSHOT.md](SCREENSHOT.md). Interpretation and recommendations live in
@@ -196,6 +213,8 @@ lists missing viewports and every module note.
 (`analysis_data.py`) and checks each finding and each clean case.
 `test_colour.py` covers the colour maths. `test_ingestion.py` checks the
 endpoint and that a capture still works when analysis is requested.
+`test_multi_page_analysis.py` checks identical pages, heading and navigation
+differences, explicit theme variation, and request validation.
 
 ## 8. Adding a module
 
