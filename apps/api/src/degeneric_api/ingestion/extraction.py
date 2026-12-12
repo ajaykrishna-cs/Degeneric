@@ -258,9 +258,13 @@ EXTRACT_JS = r"""() => {
     .slice(0, LIMITS.images)
     .map((element) => {
       const src = element.currentSrc || element.src || '';
+      // alt="" marks a decorative image; a missing attribute stays null so the
+      // accessibility check can tell the two apart.
       return elementOf(element, 'image', {
         src: src.startsWith('data:') ? null : src.slice(0, 2048),
-        alt: element.getAttribute('alt') ? element.getAttribute('alt').slice(0, 300) : null
+        alt: element.hasAttribute('alt')
+          ? (element.getAttribute('alt') || '').slice(0, 300)
+          : null
       });
     });
 

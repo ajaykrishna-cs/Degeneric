@@ -90,6 +90,13 @@ class IngestionFailedError(AppError):
     code = "INGESTION_FAILED"
 
 
+class AnalysisUnavailableError(AppError):
+    """The capture completed but its design analysis could not be built."""
+
+    status_code = 409
+    code = "ANALYSIS_UNAVAILABLE"
+
+
 def _body(code: str, message: str, details: object | None = None) -> dict[str, object]:
     error: dict[str, object] = {"code": code, "message": message}
     if details is not None:

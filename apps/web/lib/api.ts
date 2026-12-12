@@ -228,6 +228,71 @@ export interface IngestionResult {
   completed_at: string;
 }
 
+/* ---- Phase 3 design analysis (mirrors design_analysis.py) ---- */
+
+export type Severity = "high" | "medium" | "low";
+export type AnalysisMethod = "deterministic" | "heuristic" | "pixels";
+export type ModuleStatus = "complete" | "partial" | "unavailable";
+export type Dimension =
+  | "visual_identity"
+  | "typography"
+  | "layout"
+  | "colour"
+  | "components"
+  | "imagery"
+  | "content"
+  | "responsiveness"
+  | "accessibility";
+
+export interface FindingEvidence {
+  observed: Record<string, unknown>;
+  elements: string[];
+  viewports: string[];
+}
+
+export interface AnalysisFinding {
+  id: string;
+  dimension: Dimension;
+  title: string;
+  description: string;
+  severity: Severity;
+  confidence: number;
+  analysis_method: AnalysisMethod;
+  evidence: FindingEvidence;
+  limitations: string | null;
+}
+
+export interface DimensionReport {
+  dimension: Dimension;
+  status: ModuleStatus;
+  findings: AnalysisFinding[];
+  checked: string[];
+  unavailable: string[];
+}
+
+export interface AnalysisSummary {
+  total: number;
+  by_severity: Record<string, number>;
+  by_dimension: Record<string, number>;
+}
+
+export interface DataQuality {
+  viewports: string[];
+  missing: string[];
+  notes: string[];
+}
+
+export interface DesignAnalysis {
+  id: string;
+  status: "completed";
+  dimensions: DimensionReport[];
+  findings: AnalysisFinding[];
+  summary: AnalysisSummary;
+  data_quality: DataQuality;
+  engine: { name: string; version: string; prompt_versions: Record<string, string> };
+  generated_at: string;
+}
+
 /** A failed API call with the server's stable error code. */
 export class ApiError extends Error {
   readonly code: string;
@@ -295,6 +360,10 @@ export function getIngestionResult(id: string): Promise<IngestionResult> {
   return request<IngestionResult>(`/api/v1/ingestions/${encodeURIComponent(id)}/result`);
 }
 
+export function getAnalysis(id: string): Promise<DesignAnalysis> {
+  return request<DesignAnalysis>(`/api/v1/ingestions/${encodeURIComponent(id)}/analysis`);
+}
+
 /** Turn an API-relative screenshot path into a full URL. */
 export function artifactUrl(path: string | null | undefined): string | null {
   if (!path) return null;
@@ -325,6 +394,8 @@ export function errorMessage(code: string, fallback?: string): string {
       return "The capture is not ready yet.";
     case "INGESTION_FAILED":
       return "The capture failed.";
+    case "ANALYSIS_UNAVAILABLE":
+      return "The design analysis could not be built for this capture.";
     default:
       return fallback && fallback.length > 0 ? fallback : "Something went wrong. Try again.";
   }

@@ -26,6 +26,7 @@ from uuid import uuid4
 
 from degeneric_schemas import (
     CaptureInfo,
+    DesignAnalysis,
     DocumentSize,
     IngestionErrorInfo,
     IngestionResult,
@@ -38,8 +39,10 @@ from degeneric_schemas import (
 )
 from pydantic import ValidationError
 
+from degeneric_api.analysis import analyse
 from degeneric_api.config import Settings
 from degeneric_api.core.errors import (
+    AnalysisUnavailableError,
     AppError,
     IngestionFailedError,
     IngestionNotReadyError,
@@ -76,6 +79,7 @@ class _JobRecord:
     completed_at: datetime | None = None
     error: IngestionErrorInfo | None = None
     result: IngestionResult | None = None
+    analysis: DesignAnalysis | None = None
 
     def response(self) -> IngestionStatusResponse:
         return IngestionStatusResponse(
@@ -159,6 +163,25 @@ class IngestionService:
                 raise IngestionNotReadyError("The ingestion has not completed yet.")
             return record.result
 
+    def get_analysis(self, job_id: str) -> DesignAnalysis:
+        """Return the design analysis built when the capture completed."""
+        with self._lock:
+            record = self._jobs.get(job_id)
+            if record is None:
+                raise NotFoundError("Ingestion job not found.")
+            if record.status == "failed":
+                raise IngestionFailedError(
+                    record.error.message if record.error else "Ingestion failed.",
+                    details={"error": record.error.model_dump() if record.error else None},
+                )
+            if record.status != "completed":
+                raise IngestionNotReadyError("The ingestion has not completed yet.")
+            if record.analysis is None:
+                raise AnalysisUnavailableError(
+                    "The design analysis could not be built for this capture."
+                )
+            return record.analysis
+
     def artifact_path(self, job_id: str, filename: str) -> Path:
         with self._lock:
             if job_id not in self._jobs:
@@ -196,11 +219,13 @@ class IngestionService:
             self._update(job_id, progress=75, message="Saving captures")
 
             result = self._build_result(job_id, url, render)
+            analysis = self._run_analysis(job_id, result)
             with self._lock:
                 record = self._jobs.get(job_id)
                 if record is None:
                     return
                 record.result = result
+                record.analysis = analysis
                 record.status = "completed"
                 record.progress = 100
                 record.message = "Ingestion complete"
@@ -231,6 +256,17 @@ class IngestionService:
         except Exception:  # noqa: BLE001 - the job must always reach a final state
             logger.exception("ingestion_failed", extra={"extra_fields": {"job_id": job_id}})
             self._fail(job_id, "INTERNAL_ERROR", "The website could not be inspected.")
+
+    def _run_analysis(self, job_id: str, result: IngestionResult) -> DesignAnalysis | None:
+        """Run the design analysis. A failure leaves the capture usable."""
+        self._update(job_id, progress=85, message="Analysing the design")
+        try:
+            return analyse(result)
+        except Exception:  # noqa: BLE001 - analysis must not fail the capture
+            logger.exception(
+                "analysis_failed", extra={"extra_fields": {"job_id": job_id}}
+            )
+            return None
 
     def _build_result(
         self, job_id: str, original_url: str, render: RenderResult

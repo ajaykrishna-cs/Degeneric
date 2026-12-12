@@ -12,7 +12,7 @@ export default function HomePage() {
         <p className="font-mono text-xs uppercase tracking-[0.32em] text-ink">Degeneric</p>
         <div className="flex items-center gap-5">
           <p className="hidden font-mono text-[0.65rem] uppercase tracking-[0.18em] text-muted sm:block">
-            Phase 2 · Website capture
+            Phase 3 · Design analysis
           </p>
           <Button asChild variant="ghost" size="sm" className="px-0">
             <a href={REPO_URL} rel="noreferrer noopener" target="_blank">
@@ -33,9 +33,9 @@ export default function HomePage() {
             Few look <em className="text-accent">considered</em>.
           </h1>
           <p className="mt-8 max-w-xl text-lg leading-relaxed text-ink-soft">
-            Degeneric renders a website in a real browser and measures its typography, layout,
-            colour and structure. Today it returns the evidence. Design judgement and
-            recommendations follow next. No rewriting your code.
+            Degeneric renders a website in a real browser, measures its typography, layout,
+            colour and structure, then reports design findings that cite the measurement behind
+            them. Recommendations follow next. No rewriting your code.
           </p>
         </section>
 
@@ -52,12 +52,12 @@ export default function HomePage() {
           </h2>
           <p className="mt-4 text-ink-soft">
             Every capture records where each value came from: a viewport, an element and a
-            computed style. Screenshots, page facts and the JSON export are the source for every
-            later finding.
+            computed style. Every finding shows the numbers it used, so you can check the
+            claim.
           </p>
           <p className="mt-4 text-ink-soft">
-            Measurable problems and design opportunities will stay separate. A minimal page is
-            not a defect. A popular pattern is not a fault.
+            Measurable problems and design opportunities stay separate. A minimal page is not a
+            defect. A popular pattern is not a fault. There is no overall design score.
           </p>
         </section>
       </main>
@@ -65,7 +65,7 @@ export default function HomePage() {
       <footer className="mt-24 flex flex-col gap-4 border-t border-line py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
         <p>Degeneric — beyond generic design.</p>
         <p className="font-mono text-[0.65rem] uppercase tracking-[0.18em]">
-          MIT licensed · Phase 2 website capture
+          MIT licensed · Phase 3 design analysis
         </p>
       </footer>
     </div>

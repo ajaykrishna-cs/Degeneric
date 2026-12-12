@@ -5,8 +5,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Report } from "@/components/report";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { IngestionResult, IngestionStatusResponse } from "@/lib/api";
-import { ApiError, errorMessage, getIngestionResult, getIngestionStatus, startIngestion } from "@/lib/api";
+import type { DesignAnalysis, IngestionResult, IngestionStatusResponse } from "@/lib/api";
+import {
+  ApiError,
+  errorMessage,
+  getAnalysis,
+  getIngestionResult,
+  getIngestionStatus,
+  startIngestion,
+} from "@/lib/api";
 import { checkUrl, urlErrorMessage } from "@/lib/url";
 
 type Phase = "idle" | "starting" | "running" | "done" | "error";
@@ -24,6 +31,7 @@ export function AnalysisForm() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [status, setStatus] = useState<IngestionStatusResponse | null>(null);
   const [result, setResult] = useState<IngestionResult | null>(null);
+  const [analysis, setAnalysis] = useState<DesignAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [startedAt, setStartedAt] = useState(0);
@@ -58,6 +66,7 @@ export function AnalysisForm() {
     setPhase("starting");
     setStatus(null);
     setResult(null);
+    setAnalysis(null);
     setError(null);
     setElapsed(0);
     setStartedAt(Date.now());
@@ -93,6 +102,17 @@ export function AnalysisForm() {
       const data = await getIngestionResult(current.id);
       if (tokenRef.current !== token) return;
       setResult(data);
+
+      // The analysis is built when the capture completes. A failure here must
+      // not hide the captured evidence, so it is reported separately.
+      try {
+        const findings = await getAnalysis(current.id);
+        if (tokenRef.current !== token) return;
+        setAnalysis(findings);
+      } catch {
+        if (tokenRef.current !== token) return;
+        setAnalysis(null);
+      }
       setPhase("done");
     } catch (caught) {
       if (tokenRef.current !== token) return;
@@ -130,6 +150,7 @@ export function AnalysisForm() {
     setPhase("idle");
     setStatus(null);
     setResult(null);
+    setAnalysis(null);
     setError(null);
     setValue("");
     setElapsed(0);
@@ -184,7 +205,7 @@ export function AnalysisForm() {
 
       {result && phase === "done" ? (
         <div ref={reportRef} className="scroll-mt-6">
-          <Report result={result} onReset={reset} />
+          <Report result={result} analysis={analysis} onReset={reset} />
         </div>
       ) : null}
 

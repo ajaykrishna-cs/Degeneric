@@ -1,6 +1,6 @@
 # Design Evaluation Framework
 
-Status: Phase 1. Rules are fixed; the measurement code arrives in Phase 3.
+Status: Phase 3. The measurable checks are implemented in `apps/api/src/degeneric_api/analysis/`. See [ANALYSIS.md](ANALYSIS.md) for the exact thresholds. Subjective findings and recommendations arrive in Phase 4.
 
 ## 1. Principles
 

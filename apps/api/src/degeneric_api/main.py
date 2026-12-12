@@ -19,9 +19,10 @@ logger = logging.getLogger(__name__)
 DESCRIPTION = """\
 Degeneric analyses a website's design and returns evidence-backed findings.
 
-Phase 2 renders a public website at desktop and mobile sizes and returns
-metadata, screenshots, structure and computed styles. Design judgement and
-recommendations are not implemented yet.
+The API renders a public website at desktop and mobile sizes, returns
+metadata, screenshots, structure and computed styles, and analyses those
+measurements into evidence-backed design findings. Recommendations and any AI
+reasoning are not implemented yet.
 """
 
 

@@ -281,9 +281,19 @@ def test_api_flow_end_to_end() -> None:
         assert image.headers["content-type"] == "image/png"
         assert image.content == PNG
 
+        # Phase 3 runs after the capture and is served from its own endpoint.
+        analysis = client.get(f"/api/v1/ingestions/{job_id}/analysis")
+        assert analysis.status_code == 200
+        body = analysis.json()
+        assert body["status"] == "completed"
+        assert len(body["dimensions"]) == 9
+        assert body["summary"]["total"] == len(body["findings"])
+        assert body["engine"]["version"]
+
         assert client.get(f"/api/v1/ingestions/{job_id}/artifacts/../secret.png").status_code == 404
         assert client.get("/api/v1/ingestions/unknown").status_code == 404
         assert client.get("/api/v1/ingestions/unknown/result").status_code == 404
+        assert client.get("/api/v1/ingestions/unknown/analysis").status_code == 404
 
 
 def test_api_returns_structured_error_for_bad_input() -> None:

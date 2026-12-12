@@ -11,13 +11,13 @@ const STAGES = [
   },
   {
     label: "Judge",
-    body: "Weigh each measurement against the site's purpose, not a fixed ideal.",
-    live: false,
+    body: "Measure hierarchy, spacing, contrast and consistency against fixed thresholds.",
+    live: true,
   },
   {
     label: "Report",
-    body: "Keep only findings that cite evidence. Rank them by impact and effort.",
-    live: false,
+    body: "Keep only findings that cite evidence, and state what was not checked.",
+    live: true,
   },
 ];
 
@@ -45,7 +45,7 @@ export function StageList() {
           How it works
         </h2>
         <p className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-muted">
-          Capture and measure are live
+          All four stages are live
         </p>
       </div>
       <Rule />

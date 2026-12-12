@@ -1,7 +1,8 @@
 "use client";
 
+import { DesignAnalysisPanel } from "@/components/design-analysis";
 import { Button } from "@/components/ui/button";
-import type { CaptureInfo, IngestionResult, SiteStyles } from "@/lib/api";
+import type { CaptureInfo, DesignAnalysis, IngestionResult, SiteStyles } from "@/lib/api";
 import { artifactUrl } from "@/lib/api";
 import { familyName, host, label, ms, px, readableOn, timestamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -47,7 +48,15 @@ function Row({ term, value }: { term: string; value: React.ReactNode }) {
   );
 }
 
-export function Report({ result, onReset }: { result: IngestionResult; onReset: () => void }) {
+export function Report({
+  result,
+  analysis,
+  onReset,
+}: {
+  result: IngestionResult;
+  analysis: DesignAnalysis | null;
+  onReset: () => void;
+}) {
   const viewportNames = Object.keys(result.captures);
   const primaryName = viewportNames.includes("desktop") ? "desktop" : viewportNames[0];
   const primaryStyles: SiteStyles | undefined = result.styles[primaryName];
@@ -125,7 +134,18 @@ export function Report({ result, onReset }: { result: IngestionResult; onReset: 
         ) : null}
       </Panel>
 
-      <Panel index="02" title="Page facts" note={`Read at ${primaryName} size`}>
+      <DesignAnalysisPanel analysis={analysis} />
+
+      <div className="mt-16 flex flex-wrap items-baseline justify-between gap-3 border-b border-line pb-2">
+        <h2 className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-ink">
+          Technical evidence
+        </h2>
+        <p className="font-mono text-[0.65rem] uppercase tracking-[0.18em] text-muted">
+          Raw measurements behind the findings
+        </p>
+      </div>
+
+      <Panel index="03" title="Page facts" note={`Read at ${primaryName} size`}>
         <dl className="grid gap-x-10 md:grid-cols-2">
           <div>
             <Row term="HTTP status" value={website.http_status ?? "—"} />
@@ -157,16 +177,17 @@ export function Report({ result, onReset }: { result: IngestionResult; onReset: 
         ) : null}
       </Panel>
 
-      {primaryStyles ? <TypographyPanel styles={primaryStyles} /> : null}
-      {primaryStyles ? <ColorPanel styles={primaryStyles} /> : null}
-      {primaryStructure ? <StructurePanel structure={primaryStructure} /> : null}
-      {primaryStyles ? <LayoutPanel styles={primaryStyles} /> : null}
-      {primaryStyles ? <ImageryPanel styles={primaryStyles} /> : null}
+      {primaryStyles ? <TypographyPanel styles={primaryStyles} index="04" /> : null}
+      {primaryStyles ? <ColorPanel styles={primaryStyles} index="05" /> : null}
+      {primaryStructure ? <StructurePanel structure={primaryStructure} index="06" /> : null}
+      {primaryStyles ? <LayoutPanel styles={primaryStyles} index="07" /> : null}
+      {primaryStyles ? <ImageryPanel styles={primaryStyles} index="08" /> : null}
 
       <section className="mt-16 border-t border-line pt-5">
         <p className="max-w-2xl text-sm leading-relaxed text-muted">
-          These are measurements, not judgements. Design scoring and recommendations arrive in
-          the next phase. A common pattern is not by itself a fault.
+          Every finding above cites the measurement it came from. There is no overall design
+          score: a common pattern is not by itself a fault. Recommendations arrive in the next
+          phase.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={downloadJson}>
@@ -236,10 +257,10 @@ function CaptureCard({
   );
 }
 
-function TypographyPanel({ styles }: { styles: SiteStyles }) {
+function TypographyPanel({ styles, index }: { styles: SiteStyles; index: string }) {
   const type = styles.typography;
   return (
-    <Panel index="03" title="Typography" note={`${type.families.length} families`}>
+    <Panel index={index} title="Typography" note={`${type.families.length} families`}>
       <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div>
           <p className="font-mono text-[0.65rem] uppercase tracking-[0.18em] text-muted">
@@ -365,11 +386,11 @@ function TypographyPanel({ styles }: { styles: SiteStyles }) {
   );
 }
 
-function ColorPanel({ styles }: { styles: SiteStyles }) {
+function ColorPanel({ styles, index }: { styles: SiteStyles; index: string }) {
   const colors = styles.colors;
   const palette = colors.palette.slice(0, MAX_PALETTE);
   return (
-    <Panel index="04" title="Colour" note={`${colors.palette.length} in use`}>
+    <Panel index={index} title="Colour" note={`${colors.palette.length} in use`}>
       {palette.length > 0 ? (
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {palette.map((color) => (
@@ -407,12 +428,14 @@ function ColorPanel({ styles }: { styles: SiteStyles }) {
 
 function StructurePanel({
   structure,
+  index,
 }: {
   structure: IngestionResult["structure"][string];
+  index: string;
 }) {
   const counts = Object.entries(structure.counts).sort((a, b) => b[1] - a[1]);
   return (
-    <Panel index="05" title="Structure" note={`${counts.length} measures`}>
+    <Panel index={index} title="Structure" note={`${counts.length} measures`}>
       <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div>
           <p className="font-mono text-[0.65rem] uppercase tracking-[0.18em] text-muted">
@@ -487,10 +510,10 @@ function StructurePanel({
   );
 }
 
-function LayoutPanel({ styles }: { styles: SiteStyles }) {
+function LayoutPanel({ styles, index }: { styles: SiteStyles; index: string }) {
   const layout = styles.layout;
   return (
-    <Panel index="06" title="Layout and spacing" note={`${layout.samples.length} samples`}>
+    <Panel index={index} title="Layout and spacing" note={`${layout.samples.length} samples`}>
       <dl className="grid gap-x-10 md:grid-cols-2">
         <div>
           <Row
@@ -536,12 +559,12 @@ function LayoutPanel({ styles }: { styles: SiteStyles }) {
   );
 }
 
-function ImageryPanel({ styles }: { styles: SiteStyles }) {
+function ImageryPanel({ styles, index }: { styles: SiteStyles; index: string }) {
   const images = styles.assets.images.slice(0, MAX_IMAGES);
   const backgrounds = styles.assets.background_images;
   return (
     <Panel
-      index="07"
+      index={index}
       title="Imagery"
       note={`${styles.assets.images.length} images · ${backgrounds.length} backgrounds`}
     >

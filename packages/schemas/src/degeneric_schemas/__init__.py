@@ -9,6 +9,18 @@ change, reviewed together with the consumers.
 
 from degeneric_schemas.analysis import AnalysisRequest, Viewport
 from degeneric_schemas.base import DegenericModel
+from degeneric_schemas.design_analysis import (
+    DIMENSIONS,
+    AnalysisFinding,
+    AnalysisMethod,
+    AnalysisSummary,
+    DataQuality,
+    DesignAnalysis,
+    DimensionReport,
+    FindingEvidence,
+    ModuleStatus,
+    Severity,
+)
 from degeneric_schemas.evidence import Evidence
 from degeneric_schemas.findings import (
     DesignFinding,
@@ -53,8 +65,12 @@ from degeneric_schemas.report import AnalysisReport, EngineInfo, InputRef
 from degeneric_schemas.website import SiteContext, WebsiteMetadata
 
 __all__ = [
+    "DIMENSIONS",
+    "AnalysisFinding",
+    "AnalysisMethod",
     "AnalysisReport",
     "AnalysisRequest",
+    "AnalysisSummary",
     "AssetExtraction",
     "BackgroundImage",
     "BoxEdges",
@@ -85,15 +101,21 @@ __all__ = [
     "StructureExtraction",
     "TypographyExtraction",
     "TypographyStyle",
+    "DataQuality",
+    "DesignAnalysis",
     "DesignFinding",
     "Dimension",
+    "DimensionReport",
     "Effort",
     "EngineInfo",
     "Evidence",
+    "FindingEvidence",
     "FindingKind",
     "InputRef",
+    "ModuleStatus",
     "Priority",
     "Recommendation",
+    "Severity",
     "SiteContext",
     "Viewport",
     "WebsiteMetadata",

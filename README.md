@@ -20,17 +20,18 @@ Degeneric answers with evidence, not with an opinion.
 
 ## Current status
 
-**Phase 2 — Website ingestion and capture.** Complete.
+**Phase 3 — Design analysis engine.** Complete.
 
 What works today:
 
 - A landing page that explains the product and takes a website address.
 - A real browser capture at desktop 1440×900 and mobile 390×844.
 - Full-page screenshots, page metadata, structure, typography, colour, layout, imagery and DOM counts.
-- Live progress, cancel, error states and a results report you can download as JSON.
+- Nine analysis dimensions with evidence-backed findings, severity and confidence.
+- Live progress, cancel, error states and a report you can download as JSON.
 - SSRF protection: DNS checks, private and metadata address blocking, redirect re-checks and host pinning.
 
-What is not built yet: design scoring, findings, recommendations and any AI model call.
+What is not built yet: recommendations, AI reasoning, screenshot or source-code input, and any overall design score.
 
 ## Repository layout
 
@@ -43,6 +44,8 @@ Degeneric/
 │   │   └── lib/                 # Helpers and their tests
 │   └── api/                     # FastAPI backend
 │       ├── src/degeneric_api/   # Package: main, config, core, api routes
+│       │   ├── ingestion/       # Capture: renderer, extraction, service
+│       │   └── analysis/        # Phase 3: one module per dimension
 │       └── tests/               # Pytest tests
 ├── packages/
 │   └── schemas/                 # Shared Pydantic contracts
@@ -50,6 +53,7 @@ Degeneric/
 │   ├── ARCHITECTURE.md
 │   ├── PRODUCT_SPEC.md
 │   ├── DESIGN_FRAMEWORK.md
+│   ├── ANALYSIS.md
 │   └── DATA_MODELS.md
 ├── tests/                       # Cross-service and end-to-end tests (empty)
 ├── .env.example
@@ -150,13 +154,14 @@ call the API on another host.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system shape, boundaries, decisions.
 - [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) — mission, users, scope, non-goals.
 - [docs/DESIGN_FRAMEWORK.md](docs/DESIGN_FRAMEWORK.md) — evaluation principles and dimensions.
+- [docs/ANALYSIS.md](docs/ANALYSIS.md) — Phase 3 engine, checks, thresholds and limits.
 - [docs/DATA_MODELS.md](docs/DATA_MODELS.md) — contracts and validation rules.
 
 ## Roadmap
 
 - [x] Phase 1 — Foundation.
 - [x] Phase 2 — Website ingestion and rendering.
-- [ ] Phase 3 — Design analysis engine.
+- [x] Phase 3 — Design analysis engine.
 - [ ] Phase 4 — Design intelligence and recommendations.
 - [ ] Phase 5 — Screenshot and source-code input.
 - [ ] Phase 6 — Evaluation and reliability.
