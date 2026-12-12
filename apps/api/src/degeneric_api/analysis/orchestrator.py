@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
+from typing import Literal
 
 from degeneric_schemas import IngestionResult
 from degeneric_schemas.design_analysis import (
@@ -59,10 +60,66 @@ MODULES: tuple[tuple[Dimension, Module], ...] = (
 def analyse(
     result: IngestionResult,
     modules: Sequence[tuple[Dimension, Module]] | None = None,
+    *,
+    input_type: Literal["url", "project"] = "url",
 ) -> DesignAnalysis:
     """Run the analysis modules and return the unified result."""
     context = AnalysisContext.from_result(result)
     planned = list(modules if modules is not None else MODULES)
+    element_count = sum(
+        len(getattr(view.structure, name))
+        for view in context.views.values()
+        if view.structure is not None
+        for name in (
+            "sections",
+            "landmarks",
+            "main_containers",
+            "headings",
+            "paragraphs",
+            "buttons",
+            "links",
+            "images",
+            "forms",
+            "repeated_groups",
+        )
+    )
+    measurement_count = sum(
+        len(getattr(getattr(view.styles, group), name))
+        for view in context.views.values()
+        if view.styles is not None
+        for group, name in (
+            ("typography", "styles"),
+            ("typography", "families"),
+            ("typography", "sizes_px"),
+            ("typography", "headings"),
+            ("colors", "palette"),
+            ("colors", "text"),
+            ("colors", "background"),
+            ("colors", "border"),
+            ("colors", "accent"),
+            ("layout", "samples"),
+            ("layout", "spacing_values"),
+            ("layout", "radii_px"),
+            ("layout", "container_widths_px"),
+            ("assets", "images"),
+            ("assets", "background_images"),
+        )
+    )
+    logger.info(
+        "analysis_started",
+        extra={
+            "extra_fields": {
+                "job_id": result.id,
+                "input_method": input_type,
+                "capture_success": bool(context.views),
+                "extraction_success": bool(context.views),
+                "extracted_elements": element_count,
+                "measurements": measurement_count,
+                "normalized_views": len(context.views),
+                "dimensions_planned": len(planned),
+            }
+        },
+    )
 
     reports: dict[Dimension, DimensionReport] = {}
     for dimension, module in planned:
@@ -90,8 +147,9 @@ def analyse(
     ]
     findings = [finding for report in ordered for finding in report.findings]
 
-    return DesignAnalysis(
+    analysis = DesignAnalysis(
         id=result.id,
+        input_type=input_type,
         dimensions=ordered,
         findings=findings,
         summary=_summary(ordered),
@@ -99,6 +157,20 @@ def analyse(
         engine=EngineInfo(name=ENGINE_NAME, version=ENGINE_VERSION),
         generated_at=datetime.now(UTC),
     )
+    logger.info(
+        "analysis_response_validated",
+        extra={
+            "extra_fields": {
+                "job_id": result.id,
+                "input_method": input_type,
+                "dimensions_evaluated": len(ordered),
+                "findings_generated": len(analysis.findings),
+                "response_validation": "passed",
+                "final_status": analysis.status,
+            }
+        },
+    )
+    return analysis
 
 
 def _dedupe(report: DimensionReport) -> DimensionReport:

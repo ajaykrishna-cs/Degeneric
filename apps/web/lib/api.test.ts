@@ -26,6 +26,7 @@ describe("errorMessage", () => {
       "RENDER_FAILED",
       "VALIDATION_FAILED",
       "NOT_FOUND",
+      "API_ROUTE_NOT_FOUND",
       "INGESTION_NOT_READY",
       "INGESTION_FAILED",
       "NETWORK_ERROR",
@@ -36,6 +37,16 @@ describe("errorMessage", () => {
 
   it("uses the server message for unknown codes", () => {
     expect(errorMessage("SOMETHING_NEW", "Server says no.")).toBe("Server says no.");
+  });
+
+  it("does not report every missing job as expired", () => {
+    expect(errorMessage("NOT_FOUND")).toContain("API server");
+    expect(errorMessage("NOT_FOUND")).not.toContain("expired");
+  });
+
+  it("explains when the configured API does not expose a submit route", () => {
+    expect(errorMessage("API_ROUTE_NOT_FOUND")).toContain("current analysis routes");
+    expect(errorMessage("API_ROUTE_NOT_FOUND")).toContain("project folder");
   });
 });
 

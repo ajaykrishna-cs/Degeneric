@@ -102,6 +102,12 @@ def test_project_upload_api_returns_source_analysis(tmp_path) -> None:
                 break
             time.sleep(0.02)
         assert status["status"] == "completed"
+        result = client.get(f"/api/v1/ingestions/{job_id}/result")
+        assert result.status_code == 200
+        assert result.json()["structure"]["source"]["headings"]
         analysis = client.get(f"/api/v1/ingestions/{job_id}/analysis").json()
         assert analysis["input_type"] == "project"
+        assert analysis["status"] == "completed"
+        assert len(analysis["dimensions"]) == 9
+        assert analysis["summary"]["total"] == len(analysis["findings"])
         assert all(item["analysis_method"] == "source" for item in analysis["findings"])

@@ -88,9 +88,7 @@ class _ShotRecord:
             updated_at=self.updated_at,
             completed_at=self.completed_at,
             error=self.error,
-            report_url=(
-                REPORT_URL.format(job_id=self.id) if self.status == "completed" else None
-            ),
+            report_url=(REPORT_URL.format(job_id=self.id) if self.status == "completed" else None),
         )
 
 
@@ -182,10 +180,8 @@ class ScreenshotService:
             if record.status != "completed":
                 raise ScreenshotNotReadyError("The screenshot analysis has not completed yet.")
             if record.analysis is None or record.asset is None:
-                raise ScreenshotUnavailableError(
-                    "No analysis could be built for this screenshot."
-                )
-            return ScreenshotReport(
+                raise ScreenshotUnavailableError("No analysis could be built for this screenshot.")
+            report = ScreenshotReport(
                 id=record.id,
                 input=InputRef(type="screenshot", label=record.filename),
                 asset=record.asset,
@@ -194,6 +190,22 @@ class ScreenshotService:
                 limitations=_limitations(record.analysis),
                 generated_at=record.analysis.generated_at,
             )
+            logger.info(
+                "screenshot_report_serialized",
+                extra={
+                    "extra_fields": {
+                        "job_id": job_id,
+                        "input_method": "screenshot",
+                        "findings_generated": len(report.analysis.findings),
+                        "recommendations_generated": len(report.intelligence.recommendations)
+                        if report.intelligence
+                        else 0,
+                        "response_validation": "passed",
+                        "final_status": "completed",
+                    }
+                },
+            )
+            return report
 
     def image_path(self, job_id: str) -> Path:
         with self._lock:
@@ -218,6 +230,22 @@ class ScreenshotService:
             analysis = analyse_screenshot(loaded, job_id=job_id)
             self._update(job_id, progress=85, message="Preparing recommendations")
             intelligence = self._intelligence(analysis)
+            logger.info(
+                "screenshot_response_ready",
+                extra={
+                    "extra_fields": {
+                        "job_id": job_id,
+                        "input_method": "screenshot",
+                        "dimensions_evaluated": len(analysis.dimensions),
+                        "findings_generated": len(analysis.findings),
+                        "recommendations_generated": len(intelligence.recommendations)
+                        if intelligence
+                        else 0,
+                        "response_validation": "passed",
+                        "final_status": "completed",
+                    }
+                },
+            )
             with self._lock:
                 record = self._jobs.get(job_id)
                 if record is None:
@@ -247,9 +275,7 @@ class ScreenshotService:
     def _intelligence(self, analysis: DesignAnalysis) -> DesignIntelligence | None:
         """Recommendations are optional: the findings stay usable without them."""
         try:
-            return build_intelligence(
-                analysis, result=None, provider=self._reasoning_provider
-            )
+            return build_intelligence(analysis, result=None, provider=self._reasoning_provider)
         except Exception:  # noqa: BLE001 - intelligence must not fail the analysis
             logger.exception("screenshot_intelligence_failed")
             return None

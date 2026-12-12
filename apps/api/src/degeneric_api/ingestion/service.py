@@ -175,7 +175,7 @@ class IngestionService:
         try:
             result, project_type, pages = inspect_project(data, job_id)
             self._update(job_id, progress=60, message="Analysing source files")
-            analysis = analyse(result)
+            analysis = analyse(result, input_type="project")
             unavailable_dims = {"visual_identity", "layout", "responsiveness"}
             reports = []
             prompts = []
@@ -227,6 +227,25 @@ class IngestionService:
                 }
             )
             intelligence = self._run_intelligence(job_id, result, analysis)
+            analysis = DesignAnalysis.model_validate(analysis.model_dump())
+            logger.info(
+                "project_analysis_completed",
+                extra={
+                    "extra_fields": {
+                        "job_id": job_id,
+                        "input_method": "project",
+                        "extraction_success": True,
+                        "extracted_files": len(pages),
+                        "dimensions_evaluated": len(analysis.dimensions),
+                        "findings_generated": len(analysis.findings),
+                        "recommendations_generated": len(intelligence.recommendations)
+                        if intelligence
+                        else 0,
+                        "response_validation": "passed",
+                        "final_status": "completed",
+                    }
+                },
+            )
             with self._lock:
                 record = self._jobs.get(job_id)
                 if record is None:
@@ -340,6 +359,18 @@ class IngestionService:
             self._update(job_id, progress=75, message="Saving captures")
 
             result = self._build_result(job_id, url, render)
+            logger.info(
+                "ingestion_extraction_completed",
+                extra={
+                    "extra_fields": {
+                        "job_id": job_id,
+                        "input_method": "url",
+                        "capture_success": True,
+                        "extracted_views": len(result.captures),
+                        "response_validation": "passed",
+                    }
+                },
+            )
             analysis = self._run_analysis(job_id, result)
             intelligence = self._run_intelligence(job_id, result, analysis) if analysis else None
             with self._lock:
@@ -354,6 +385,22 @@ class IngestionService:
                 record.message = "Ingestion complete"
                 record.completed_at = result.completed_at
                 record.updated_at = _now()
+            logger.info(
+                "ingestion_response_completed",
+                extra={
+                    "extra_fields": {
+                        "job_id": job_id,
+                        "input_method": "url",
+                        "dimensions_evaluated": len(analysis.dimensions) if analysis else 0,
+                        "findings_generated": len(analysis.findings) if analysis else 0,
+                        "recommendations_generated": len(intelligence.recommendations)
+                        if intelligence
+                        else 0,
+                        "analysis_available": analysis is not None,
+                        "final_status": "completed",
+                    }
+                },
+            )
             logger.info(
                 "ingestion_completed",
                 extra={

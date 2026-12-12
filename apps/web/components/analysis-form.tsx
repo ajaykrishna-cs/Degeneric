@@ -665,16 +665,17 @@ export function AnalysisForm() {
       ) : null}
 
       {phase === "error" && !busy ? (
-        <div className="mt-8 border border-accent/40 bg-accent/5 px-5 py-4">
+        <div role="alert" className="mt-8 border border-accent/40 bg-accent/5 px-5 py-4">
           <p className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-accent">
             {mode === "screenshot" ? "Image stopped" : mode === "multi" ? "Comparison stopped" : "Capture stopped"}
           </p>
           <p className="mt-2 max-w-xl text-sm text-ink-soft">
-            {mode === "screenshot"
-              ? "Nothing was analysed. Check the image and try again."
-              : mode === "multi"
-                ? "The page set could not be compared. Review the URLs and try again."
-                : "Nothing was analysed. Check the address or try another site."}
+            {error ??
+              (mode === "screenshot"
+                ? "The image could not be analysed. Check it and try again."
+                : mode === "multi"
+                  ? "The page set could not be compared. Review the URLs and try again."
+                  : "The input could not be analysed. Check it and try again.")}
           </p>
         </div>
       ) : null}

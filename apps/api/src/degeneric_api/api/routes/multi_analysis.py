@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import math
 import time
 from typing import Annotated
@@ -25,6 +26,7 @@ from degeneric_api.ingestion.service import IngestionService
 from degeneric_api.ingestion.ssrf import ALLOWED_PORTS, normalise_url
 
 router = APIRouter(prefix="/api/v1/multi-analysis", tags=["multi-analysis"])
+logger = logging.getLogger(__name__)
 
 
 def get_ingestion_service(request: Request) -> IngestionService:
@@ -44,6 +46,11 @@ async def analyse_multiple_pages(
     urls = [normalise_url(url, allowed_ports=allowed_ports).url for url in payload.urls]
     if len(set(urls)) != len(urls):
         raise UnsupportedInputError("URLs must be unique after normalization.")
+
+    logger.info(
+        "multi_analysis_started",
+        extra={"extra_fields": {"input_method": "multi_page", "pages_requested": len(urls)}},
+    )
 
     jobs = [service.submit(url, default_viewports()) for url in urls]
     concurrent = settings.ingestion_max_workers
@@ -82,10 +89,28 @@ async def analyse_multiple_pages(
         except IntelligenceUnavailableError:
             intelligence.append(None)
     comparison = compare_pages(results, analyses, intelligence)
-    return MultiPageResult(
+    response = MultiPageResult(
         pages=[
             {"result": result, "analysis": analysis, "intelligence": reasoning}
             for result, analysis, reasoning in zip(results, analyses, intelligence, strict=True)
         ],
         comparison=comparison,
     )
+    logger.info(
+        "multi_analysis_response_validated",
+        extra={
+            "extra_fields": {
+                "input_method": "multi_page",
+                "pages_analysed": len(response.pages),
+                "page_findings": sum(len(page.analysis.findings) for page in response.pages),
+                "comparison_findings": len(response.comparison.findings),
+                "recommendations_generated": sum(
+                    len(page.intelligence.recommendations) if page.intelligence else 0
+                    for page in response.pages
+                ),
+                "response_validation": "passed",
+                "final_status": "completed",
+            }
+        },
+    )
+    return response

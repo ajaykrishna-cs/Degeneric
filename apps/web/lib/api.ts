@@ -502,7 +502,7 @@ export class ApiError extends Error {
   }
 }
 
-async function decode<T>(response: Response): Promise<T> {
+async function decode<T>(response: Response, method?: string): Promise<T> {
   const text = await response.text();
   let payload: unknown = null;
   if (text.length > 0) {
@@ -515,11 +515,19 @@ async function decode<T>(response: Response): Promise<T> {
 
   if (!response.ok) {
     const envelope = payload as { error?: ErrorInfo } | null;
-    const code = envelope?.error?.code ?? `HTTP_${response.status}`;
+    // A missing route during job creation means the configured API server is
+    // stale or misrouted. It must not be presented as a job disappearing
+    // after it was created.
+    const routeMissing = response.status === 404 && method?.toUpperCase() === "POST";
+    const code = routeMissing
+      ? "API_ROUTE_NOT_FOUND"
+      : (envelope?.error?.code ?? `HTTP_${response.status}`);
     throw new ApiError(
       code,
       response.status,
-      envelope?.error?.message ?? "The request failed.",
+      routeMissing
+        ? "The API server does not expose this analysis route. Stop the old API process and start Degeneric's API from the current project folder."
+        : (envelope?.error?.message ?? "The request failed."),
     );
   }
 
@@ -541,7 +549,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       "Cannot reach the analysis server. Start the API and try again.",
     );
   }
-  return decode<T>(response);
+  return decode<T>(response, init?.method);
 }
 
 /** Multipart upload: the browser sets the content type and boundary itself. */
@@ -560,7 +568,7 @@ async function upload<T>(path: string, body: FormData): Promise<T> {
       "Cannot reach the analysis server. Start the API and try again.",
     );
   }
-  return decode<T>(response);
+  return decode<T>(response, "POST");
 }
 
 export function startIngestion(url: string): Promise<IngestionStatusResponse> {
@@ -639,7 +647,9 @@ export function errorMessage(code: string, fallback?: string): string {
     case "VALIDATION_FAILED":
       return "That address was rejected. Check it and try again.";
     case "NOT_FOUND":
-      return "That capture has expired. Start a new analysis.";
+      return "The analysis job was not found on the API server. The server may have restarted or routed this request to another process; start a new analysis.";
+    case "API_ROUTE_NOT_FOUND":
+      return "The API server does not have Degeneric's current analysis routes. Stop the old API process and restart the API from the Degeneric project folder.";
     case "INGESTION_NOT_READY":
       return "The capture is not ready yet.";
     case "INGESTION_FAILED":

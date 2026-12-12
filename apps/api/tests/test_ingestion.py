@@ -228,7 +228,9 @@ def test_service_blocks_private_destination() -> None:
     )
     try:
         # The renderer is never reached: the guard fails first.
-        job = service.submit("http://127.0.0.1/", IngestionRequest(url="http://127.0.0.1/").viewports)
+        job = service.submit(
+            "http://127.0.0.1/", IngestionRequest(url="http://127.0.0.1/").viewports
+        )
         status = wait_for_status(service, job.id)
         assert status.status == "failed"
         assert status.error is not None
@@ -296,6 +298,8 @@ def test_api_flow_end_to_end() -> None:
         assert body["status"] == "completed"
         assert len(body["dimensions"]) == 9
         assert body["summary"]["total"] == len(body["findings"])
+        assert body["input_type"] == "url"
+        assert len(body["dimensions"]) == 9
         assert body["engine"]["version"]
 
         # Phase 4 runs after the analysis and is served from its own endpoint.

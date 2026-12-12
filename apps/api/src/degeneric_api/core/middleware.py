@@ -26,6 +26,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         request_id = incoming if incoming.isalnum() and len(incoming) <= 64 else uuid4().hex
         token = request_id_var.set(request_id)
         start = time.perf_counter()
+        response: Response | None = None
         try:
             response = await call_next(request)
         finally:
@@ -37,6 +38,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                         "method": request.method,
                         "path": request.url.path,
                         "duration_ms": duration_ms,
+                        "response_status": response.status_code if response is not None else None,
                     }
                 },
             )

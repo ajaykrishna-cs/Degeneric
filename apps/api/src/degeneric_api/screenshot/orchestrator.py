@@ -88,6 +88,23 @@ def _summary(reports: list[DimensionReport]) -> AnalysisSummary:
 def analyse_screenshot(loaded: ScreenshotImage, *, job_id: str) -> DesignAnalysis:
     """Run every screenshot module and return the unified result."""
     context = build_context(loaded)
+    logger.info(
+        "screenshot_measurements_ready",
+        extra={
+            "extra_fields": {
+                "job_id": job_id,
+                "input_method": "screenshot",
+                "extraction_success": True,
+                "image_width": context.width,
+                "image_height": context.height,
+                "regions_measured": len(context.regions.blocks),
+                "text_regions_measured": len(context.text),
+                "ocr_words_measured": len(context.words) if context.words is not None else 0,
+                "palette_colours_measured": len(context.palette),
+                "dimensions_planned": len(MODULES),
+            }
+        },
+    )
 
     reports: dict[Dimension, DimensionReport] = {}
     for dimension, module in MODULES:
@@ -123,7 +140,7 @@ def analyse_screenshot(loaded: ScreenshotImage, *, job_id: str) -> DesignAnalysi
     for report in ordered:
         notes.extend(report.unavailable[:1])
 
-    return DesignAnalysis(
+    analysis = DesignAnalysis(
         id=job_id,
         input_type="screenshot",
         dimensions=ordered,
@@ -133,3 +150,17 @@ def analyse_screenshot(loaded: ScreenshotImage, *, job_id: str) -> DesignAnalysi
         engine=EngineInfo(name=ENGINE_NAME, version=ENGINE_VERSION),
         generated_at=datetime.now(UTC),
     )
+    logger.info(
+        "screenshot_analysis_validated",
+        extra={
+            "extra_fields": {
+                "job_id": job_id,
+                "input_method": "screenshot",
+                "dimensions_evaluated": len(ordered),
+                "findings_generated": len(analysis.findings),
+                "response_validation": "passed",
+                "final_status": analysis.status,
+            }
+        },
+    )
+    return analysis

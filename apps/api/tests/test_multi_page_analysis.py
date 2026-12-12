@@ -145,4 +145,6 @@ def test_multi_analysis_endpoint_runs_individual_and_cross_page_reports(tmp_path
     body = response.json()
     assert len(body["pages"]) == 2
     assert all(page["analysis"]["status"] == "completed" for page in body["pages"])
+    assert all(len(page["analysis"]["dimensions"]) == 9 for page in body["pages"])
     assert body["comparison"]["findings"] == []
+    assert body["comparison"]["summary"]["total"] == 0

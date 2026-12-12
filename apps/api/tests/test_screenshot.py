@@ -143,9 +143,7 @@ def analyse(image: Image.Image):
 
 def test_rejects_empty_and_corrupt_files() -> None:
     with pytest.raises(ImageDecodeError):
-        load_screenshot(
-            b"", max_bytes=1000, max_width=100, max_height=100, max_pixels=10_000
-        )
+        load_screenshot(b"", max_bytes=1000, max_width=100, max_height=100, max_pixels=10_000)
     with pytest.raises(ImageDecodeError):
         load_screenshot(
             b"not an image", max_bytes=1000, max_width=100, max_height=100, max_pixels=10_000
@@ -422,6 +420,8 @@ def test_api_upload_flow(tmp_path) -> None:
         body = report.json()
         assert body["analysis"]["input_type"] == "screenshot"
         assert len(body["analysis"]["dimensions"]) == 9
+        assert body["analysis"]["summary"]["total"] == len(body["analysis"]["findings"])
+        assert body["analysis"]["findings"]
         assert body["asset"]["filename"] == "page.png"
 
         image = client.get(f"/api/v1/screenshots/{job_id}/image")
@@ -432,6 +432,36 @@ def test_api_upload_flow(tmp_path) -> None:
         assert client.get("/api/v1/screenshots/unknown").status_code == 404
         assert client.get("/api/v1/screenshots/unknown/report").status_code == 404
         assert client.get("/api/v1/screenshots/unknown/image").status_code == 404
+
+
+def test_api_zero_findings_report_is_a_successful_serialized_analysis(tmp_path) -> None:
+    service = make_service(tmp_path)
+    app = create_app(make_settings(), screenshot_service=service)
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/screenshots",
+            files={
+                "file": ("blank.png", png_bytes(Image.new("RGB", (640, 480), WHITE)), "image/png")
+            },
+        )
+        assert created.status_code == 202
+        job_id = created.json()["id"]
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            status = client.get(f"/api/v1/screenshots/{job_id}").json()
+            if status["status"] in {"completed", "failed"}:
+                break
+            time.sleep(0.05)
+
+        assert status["status"] == "completed"
+        report = client.get(f"/api/v1/screenshots/{job_id}/report")
+        assert report.status_code == 200
+        body = report.json()
+        assert body["analysis"]["status"] == "completed"
+        assert body["analysis"]["summary"]["total"] == 0
+        assert body["analysis"]["findings"] == []
+        assert len(body["analysis"]["dimensions"]) == 9
+        assert body["limitations"]
 
 
 def test_api_error_codes(tmp_path) -> None:
