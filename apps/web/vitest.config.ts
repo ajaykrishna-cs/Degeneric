@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["**/*.test.ts"],
-    exclude: ["node_modules/**", ".next/**"],
+    include: ["lib/**/*.test.ts"],
+    exclude: ["node_modules/**", ".next/**", "../../.venv/**"],
   },
   resolve: {
     alias: {

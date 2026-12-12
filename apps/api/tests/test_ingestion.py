@@ -14,7 +14,7 @@ from degeneric_api.config import Settings
 from degeneric_api.core.errors import TargetBlockedError, TargetTimeoutError
 from degeneric_api.ingestion.renderer import RenderResult, ViewportRender
 from degeneric_api.ingestion.service import IngestionService
-from degeneric_api.ingestion.ssrf import SafeTarget
+from degeneric_api.ingestion.ssrf import SafeTarget, UrlGuard
 from degeneric_api.main import create_app
 from degeneric_schemas import IngestionRequest
 from fastapi.testclient import TestClient
@@ -157,6 +157,10 @@ def make_service(**renderer_options) -> IngestionService:
     return IngestionService(
         make_settings(),
         renderer_factory=lambda settings: FakeRenderer(settings, **renderer_options),
+        url_guard_factory=lambda settings: UrlGuard(
+            allow_private_network=settings.allow_private_network,
+            resolver=lambda host, port: ["93.184.216.34"],
+        ),
     )
 
 
@@ -175,6 +179,10 @@ def test_service_completes_and_serves_artifacts(tmp_path) -> None:
         make_settings(),
         renderer_factory=lambda settings: FakeRenderer(settings),
         storage_root=tmp_path,
+        url_guard_factory=lambda settings: UrlGuard(
+            allow_private_network=settings.allow_private_network,
+            resolver=lambda host, port: ["93.184.216.34"],
+        ),
     )
     try:
         submitted = service.submit("example.com", IngestionRequest(url="example.com").viewports)

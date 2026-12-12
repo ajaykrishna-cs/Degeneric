@@ -64,6 +64,7 @@ ARTIFACT_URL = "/api/v1/ingestions/{job_id}/artifacts/{filename}"
 SAFE_ARTIFACT = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}\.png$")
 
 RendererFactory = Callable[[Settings], Any]
+UrlGuardFactory = Callable[[Settings], UrlGuard]
 
 
 def _now() -> datetime:
@@ -114,9 +115,13 @@ class IngestionService:
         renderer_factory: RendererFactory | None = None,
         storage_root: Path | None = None,
         reasoning_provider: ReasoningProvider | None = None,
+        url_guard_factory: UrlGuardFactory | None = None,
     ) -> None:
         self.settings = settings
         self._renderer_factory = renderer_factory or (lambda current: BrowserRenderer(current))
+        self._url_guard_factory = url_guard_factory or (
+            lambda current: UrlGuard(allow_private_network=current.allow_private_network)
+        )
         # ``None`` is a valid value: the deterministic rules build the report.
         self._reasoning_provider = (
             reasoning_provider if reasoning_provider is not None else get_provider(settings)
@@ -320,7 +325,7 @@ class IngestionService:
     def _run(self, job_id: str, url: str, viewports: list[Viewport]) -> None:
         self._update(job_id, status="processing", progress=5, message="Validating the website")
         try:
-            guard = UrlGuard(allow_private_network=self.settings.allow_private_network)
+            guard = self._url_guard_factory(self.settings)
             guard.resolve(url)
             self._update(job_id, progress=12, message="Opening the website")
 

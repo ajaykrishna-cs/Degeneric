@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run playwright install --with-deps chromium
+      - run: uv run pytest
+
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.0
+      - run: uv sync --locked
+      - run: uv run playwright install --with-deps chromium
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck:web
+      - run: bun run test:web
+      - run: bun run build:web
+      - name: Start production web server
+        run: |
+          bun run --cwd apps/web start > /tmp/degeneric-web.log 2>&1 &
+          server_pid=$!
+          echo "$server_pid" > /tmp/degeneric-web.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3000/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/degeneric-web.log
+          exit 1
+      - run: uv run pytest apps/api/tests/test_landing_page_slider.py -v
+        env:
+          WEB_E2E_BASE_URL: http://127.0.0.1:3000/

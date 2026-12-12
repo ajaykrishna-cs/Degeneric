@@ -12,7 +12,7 @@ export default function HomePage() {
         <p className="font-mono text-xs uppercase tracking-[0.32em] text-ink">Degeneric</p>
         <div className="flex items-center gap-5">
           <p className="hidden font-mono text-[0.65rem] uppercase tracking-[0.18em] text-muted sm:block">
-            Phase 5 · Screenshot input
+            Design analysis · Four input modes
           </p>
           <Button asChild variant="ghost" size="sm" className="px-0">
             <a href={REPO_URL} rel="noreferrer noopener" target="_blank">
@@ -70,7 +70,7 @@ export default function HomePage() {
       <footer className="mt-24 flex flex-col gap-4 border-t border-line py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
         <p>Degeneric — beyond generic design.</p>
         <p className="font-mono text-[0.65rem] uppercase tracking-[0.18em]">
-          MIT licensed · Phase 5 screenshot input
+          MIT licensed · URL, image, project and multi-page analysis
         </p>
       </footer>
     </div>

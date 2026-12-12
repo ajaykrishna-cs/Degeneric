@@ -13,9 +13,10 @@ from pathlib import Path
 
 import pytest
 from degeneric_api.config import Settings
-from degeneric_api.core.errors import RenderFailedError, TargetUnreachableError
+from degeneric_api.core.errors import TargetUnreachableError
 from degeneric_api.ingestion.renderer import BrowserRenderer
 from degeneric_schemas import PageExtraction, Viewport
+from playwright.sync_api import sync_playwright
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -89,6 +90,17 @@ IMAGE = (
 )
 
 
+def _chromium_is_installed() -> bool:
+    with sync_playwright() as playwright:
+        return Path(playwright.chromium.executable_path).is_file()
+
+
+pytestmark = pytest.mark.skipif(
+    not _chromium_is_installed(),
+    reason="Chromium is not installed; run `uv run playwright install chromium`.",
+)
+
+
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args: object) -> None:  # keep test output clean
         pass
@@ -139,12 +151,7 @@ def settings() -> Settings:
 
 
 def render(renderer: BrowserRenderer, url: str, viewports: list[Viewport]):
-    try:
-        return renderer.render(url, viewports)
-    except RenderFailedError as exc:
-        if "could not start" in str(exc):
-            pytest.skip("Chromium is not installed for Playwright")
-        raise
+    return renderer.render(url, viewports)
 
 
 VIEWPORTS = [

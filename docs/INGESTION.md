@@ -239,10 +239,18 @@ Job failures also carry a code in `status.error.code`:
 - Jobs run in a small thread pool (`INGESTION_MAX_WORKERS`), so one request
   cannot exhaust the process.
 
-Residual risk: a public subresource host can change its DNS answer between the
-guard check and Chromium's lookup. The guard checks every request and the main
-host is pinned; a full HTTP proxy is the next step if stronger isolation is
-needed. See "Known limitations".
+The renderer applies navigation and browser timeouts, bounds redirect hops,
+and caps the height of stored screenshots. It does not impose a strict total
+response-byte budget across the page and all subresources. Treat URL capture as
+untrusted network work: public deployment needs process and egress limits, and
+a streaming validating proxy is the stronger control for response-size and
+DNS-rebinding limits.
+
+Residual risk: a redirect or public subresource host can change its DNS answer
+between the guard check and Chromium's lookup. The guard checks every request
+and pins the initial page host; a full proxy is the next step if stronger
+isolation is needed. DNS answers are cached briefly for each guard instance.
+See "Known limitations".
 
 ## 6. Storage and lifecycle
 
