@@ -1,9 +1,11 @@
 "use client";
 
+import { ActionPlanPanel } from "@/components/action-plan";
 import { DesignAnalysisPanel } from "@/components/design-analysis";
 import { DesignIntelligencePanel } from "@/components/design-intelligence";
 import { Button } from "@/components/ui/button";
 import type {
+  ActionPlan,
   CaptureInfo,
   DesignAnalysis,
   DesignIntelligence,
@@ -12,6 +14,7 @@ import type {
 } from "@/lib/api";
 import { artifactUrl } from "@/lib/api";
 import { familyName, host, label, ms, px, readableOn, timestamp } from "@/lib/format";
+import { serializeReportExport } from "@/lib/report-export";
 import { cn } from "@/lib/utils";
 
 const MAX_PALETTE = 12;
@@ -59,14 +62,18 @@ export function Report({
   result,
   analysis,
   intelligence,
+  actionPlan = null,
   onReset,
   showReset = true,
+  showActionPlan = true,
 }: {
   result: IngestionResult;
   analysis: DesignAnalysis | null;
   intelligence: DesignIntelligence | null;
+  actionPlan?: ActionPlan | null;
   onReset: () => void;
   showReset?: boolean;
+  showActionPlan?: boolean;
 }) {
   const viewportNames = Object.keys(result.captures);
   const primaryName =
@@ -80,11 +87,13 @@ export function Report({
   const website = result.website;
 
   function downloadJson() {
-    const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+    const blob = new Blob([serializeReportExport(result, analysis, intelligence, actionPlan)], {
+      type: "application/json",
+    });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `degeneric-${host(website.final_url).replace(/[^a-z0-9.-]/gi, "-")}.json`;
+    anchor.download = `degeneric-${host(website.final_url).replace(/[^a-z0-9.-]/gi, "-")}-full-report.json`;
     anchor.click();
     URL.revokeObjectURL(url);
   }
@@ -117,7 +126,7 @@ export function Report({
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" onClick={downloadJson}>
-              Download JSON
+              Download full report JSON
             </Button>
             {showReset ? (
               <Button type="button" variant="outline" size="sm" onClick={onReset}>
@@ -193,6 +202,8 @@ export function Report({
 
       <DesignIntelligencePanel intelligence={intelligence} analysis={analysis} />
 
+      {showActionPlan ? <ActionPlanPanel plan={actionPlan} /> : null}
+
       <div className="mt-16 flex flex-wrap items-baseline justify-between gap-3 border-b border-line pb-2">
         <h2 className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-ink">
           Technical evidence
@@ -202,7 +213,7 @@ export function Report({
         </p>
       </div>
 
-      <Panel index="04" title="Page facts" note={isProject ? "Read from source" : `Read at ${primaryName} size`}>
+      <Panel index="05" title="Page facts" note={isProject ? "Read from source" : `Read at ${primaryName} size`}>
         <dl className="grid gap-x-10 md:grid-cols-2">
           <div>
             <Row term="HTTP status" value={website.http_status ?? "—"} />
@@ -234,21 +245,21 @@ export function Report({
         ) : null}
       </Panel>
 
-      {primaryStyles ? <TypographyPanel styles={primaryStyles} index="05" /> : null}
-      {primaryStyles ? <ColorPanel styles={primaryStyles} index="06" /> : null}
-      {primaryStructure ? <StructurePanel structure={primaryStructure} index="07" /> : null}
-      {primaryStyles ? <LayoutPanel styles={primaryStyles} index="08" /> : null}
-      {primaryStyles ? <ImageryPanel styles={primaryStyles} index="09" /> : null}
+      {primaryStyles ? <TypographyPanel styles={primaryStyles} index="06" /> : null}
+      {primaryStyles ? <ColorPanel styles={primaryStyles} index="07" /> : null}
+      {primaryStructure ? <StructurePanel structure={primaryStructure} index="08" /> : null}
+      {primaryStyles ? <LayoutPanel styles={primaryStyles} index="09" /> : null}
+      {primaryStyles ? <ImageryPanel styles={primaryStyles} index="10" /> : null}
 
       <section className="mt-16 border-t border-line pt-5">
         <p className="max-w-2xl text-sm leading-relaxed text-muted">
           Every finding above cites the measurement it came from. There is no overall design
-          score: a common pattern is not by itself a fault. Recommendations arrive in the next
-          phase.
+          score: a common pattern is not by itself a fault. Recommendations connect measured
+          findings to practical, context-aware changes and cite the evidence behind them.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={downloadJson}>
-            Download JSON
+            Download full report JSON
           </Button>
           {showReset ? (
             <Button type="button" variant="ghost" size="sm" onClick={onReset}>

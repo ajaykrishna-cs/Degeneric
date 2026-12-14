@@ -4,6 +4,7 @@
   returns 202 with a status object.
 - ``GET /api/v1/screenshots/{id}`` returns the same status object.
 - ``GET /api/v1/screenshots/{id}/report`` returns findings and recommendations.
+- ``GET /api/v1/screenshots/{id}/action-plan`` returns the Phase 9 tasks.
 - ``GET /api/v1/screenshots/{id}/image`` returns the stored PNG.
 
 The URL flow is unchanged: these routes live in their own module and their
@@ -12,10 +13,11 @@ own path prefix.
 
 from typing import Annotated
 
-from degeneric_schemas import ScreenshotReport, ScreenshotStatusResponse
+from degeneric_schemas import ActionPlan, ScreenshotReport, ScreenshotStatusResponse
 from fastapi import APIRouter, Depends, File, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 
+from degeneric_api.actions import build_action_plan, plan_to_markdown
 from degeneric_api.core.errors import UnsupportedImageError
 from degeneric_api.screenshot.service import ScreenshotService
 
@@ -69,6 +71,37 @@ def get_screenshot(job_id: str, service: ServiceDep) -> ScreenshotStatusResponse
 def get_screenshot_report(job_id: str, service: ServiceDep) -> ScreenshotReport:
     """Return the completed report. 409 while the analysis runs."""
     return service.get_report(job_id)
+
+
+@router.get(
+    "/{job_id}/action-plan",
+    response_model=ActionPlan,
+    summary="Get the screenshot action plan",
+)
+def get_screenshot_action_plan(job_id: str, service: ServiceDep) -> ActionPlan:
+    """Translate the image findings into conceptual tasks."""
+    report = service.get_report(job_id)
+    return build_action_plan(
+        report.analysis,
+        report.intelligence,
+        input_type="screenshot",
+    )
+
+
+@router.get(
+    "/{job_id}/action-plan/markdown",
+    response_class=PlainTextResponse,
+    summary="Get the screenshot action plan as Markdown",
+)
+def get_screenshot_action_plan_markdown(
+    job_id: str, service: ServiceDep
+) -> PlainTextResponse:
+    """Return the same plan in a form useful for an issue or a tracker."""
+    plan = get_screenshot_action_plan(job_id, service)
+    return PlainTextResponse(
+        plan_to_markdown(plan),
+        media_type="text/markdown; charset=utf-8",
+    )
 
 
 @router.get(

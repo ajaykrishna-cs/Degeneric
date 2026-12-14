@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionPlanPanel } from "@/components/action-plan";
 import { DesignAnalysisPanel } from "@/components/design-analysis";
 import { DesignIntelligencePanel } from "@/components/design-intelligence";
 import { Button } from "@/components/ui/button";
@@ -141,6 +142,8 @@ export function ScreenshotReportView({
       <DesignAnalysisPanel analysis={analysis} />
 
       <DesignIntelligencePanel intelligence={intelligence} analysis={analysis} />
+
+      <ActionPlanPanel plan={report.action_plan} />
 
       <section className="mt-16 border-t border-line pt-5">
         <p className="max-w-2xl text-sm leading-relaxed text-muted">

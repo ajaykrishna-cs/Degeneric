@@ -12,6 +12,7 @@ POST /api/v1/ingestions            capture job
 GET  /api/v1/ingestions/{id}       progress and status
 GET  /api/v1/ingestions/{id}/result    captured evidence (Phase 2)
 GET  /api/v1/ingestions/{id}/analysis  design findings (Phase 3)
+GET  /api/v1/ingestions/{id}/action-plan  ordered redesign tasks (Phase 9)
 ```
 
 The analysis runs once, inside the existing job worker, after the captures are
@@ -25,6 +26,10 @@ and no new process. `GET .../analysis` returns the stored result:
   not be built.
 
 A failed analysis never removes the captured evidence: `/result` still works.
+
+The Phase 9 action plan reads these findings and the Phase 4 recommendations.
+It groups related findings into one task, orders the tasks and adds acceptance
+criteria. It does not measure anything; see [ACTION_PLAN.md](ACTION_PLAN.md).
 
 ## 2. Architecture
 

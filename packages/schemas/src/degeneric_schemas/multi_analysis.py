@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import Field, field_validator
 
+from degeneric_schemas.action_plan import ActionPlan
 from degeneric_schemas.base import DegenericModel
 from degeneric_schemas.design_analysis import (
     AnalysisSummary,
@@ -61,3 +62,4 @@ class MultiPagePage(DegenericModel):
 class MultiPageResult(DegenericModel):
     pages: list[MultiPagePage] = Field(min_length=2, max_length=5)
     comparison: MultiPageComparison
+    action_plan: ActionPlan | None = None

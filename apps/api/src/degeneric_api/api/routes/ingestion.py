@@ -7,12 +7,15 @@ The shapes follow the shared contract:
 - ``GET /api/v1/ingestions/{id}/result`` returns the evidence once done.
 - ``GET /api/v1/ingestions/{id}/analysis`` returns the Phase 3 findings.
 - ``GET /api/v1/ingestions/{id}/intelligence`` returns the Phase 4 report.
+- ``GET /api/v1/ingestions/{id}/action-plan`` returns the Phase 9 tasks.
+- ``GET /api/v1/ingestions/{id}/action-plan/markdown`` returns the plan as Markdown.
 - ``GET /api/v1/ingestions/{id}/artifacts/{file}.png`` returns a capture.
 """
 
 from typing import Annotated
 
 from degeneric_schemas import (
+    ActionPlan,
     DesignAnalysis,
     DesignIntelligence,
     IngestionRequest,
@@ -20,8 +23,10 @@ from degeneric_schemas import (
     IngestionStatusResponse,
 )
 from fastapi import APIRouter, Depends, File, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 
+from degeneric_api.actions import build_action_plan, plan_to_markdown
+from degeneric_api.core.errors import IntelligenceUnavailableError
 from degeneric_api.ingestion.service import IngestionService
 
 router = APIRouter(prefix="/api/v1/ingestions", tags=["ingestion"])
@@ -110,6 +115,37 @@ def get_design_analysis(job_id: str, service: ServiceDep) -> DesignAnalysis:
 def get_design_intelligence(job_id: str, service: ServiceDep) -> DesignIntelligence:
     """Return recommendations with their evidence. 409 until the capture completes."""
     return service.get_intelligence(job_id)
+
+
+@router.get(
+    "/{job_id}/action-plan",
+    response_model=ActionPlan,
+    summary="Get the actionable redesign plan",
+)
+def get_action_plan(job_id: str, service: ServiceDep) -> ActionPlan:
+    """Translate stored findings and recommendations into ordered tasks."""
+    analysis = service.get_analysis(job_id)
+    try:
+        intelligence = service.get_intelligence(job_id)
+    except IntelligenceUnavailableError:
+        intelligence = None
+    result = service.get_result(job_id)
+    page_url = None if analysis.input_type == "project" else result.website.final_url
+    return build_action_plan(analysis, intelligence, page_url=page_url)
+
+
+@router.get(
+    "/{job_id}/action-plan/markdown",
+    response_class=PlainTextResponse,
+    summary="Get the action plan as Markdown",
+)
+def get_action_plan_markdown(job_id: str, service: ServiceDep) -> PlainTextResponse:
+    """Return the same plan in a form useful for an issue or a tracker."""
+    plan = get_action_plan(job_id, service)
+    return PlainTextResponse(
+        plan_to_markdown(plan),
+        media_type="text/markdown; charset=utf-8",
+    )
 
 
 @router.get(

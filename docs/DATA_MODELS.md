@@ -13,6 +13,7 @@ The Pydantic models are the source of truth. Every model forbids unknown fields,
 | `DesignFinding` | `findings.py` | One design problem or opportunity |
 | `Recommendation` | `findings.py` | A suggested change, linked to findings |
 | `AnalysisReport` | `report.py` | The document returned to the user |
+| `ActionPlan` | `action_plan.py` | Ordered redesign tasks with evidence and checks |
 
 ## AnalysisRequest
 
@@ -75,13 +76,49 @@ Separate from findings because one fix can answer several findings, and a findin
 
 Cross-field rule: every `Recommendation.finding_ids` entry must exist in `findings`. A recommendation that points at a missing finding fails validation.
 
+## ActionPlan
+
+| Field | Rule |
+| --- | --- |
+| `id` | The analysis id, or a derived multi-page id |
+| `input_type` | `url` \| `screenshot` \| `project` \| `multi_page` |
+| `tasks` | 0–30 `ActionTask` items |
+| `summary` | Total, priority and effort counts, first three ids and the full order |
+| `limitations` | What the plan cannot know |
+| `engine` | Name and version of the planner |
+| `generated_at` | When the plan was built |
+
+### ActionTask
+
+| Field | Rule |
+| --- | --- |
+| `id`, `title`, `dimension` | Identity and the design dimension |
+| `priority` | `high` \| `medium` \| `low` |
+| `effort` | `small` \| `medium` \| `large` |
+| `priority_reason` | Why the level was chosen |
+| `why_it_matters` | Practical significance |
+| `evidence` | At least one `ActionEvidence` item |
+| `recommendation_ids` | The recommendations behind the task |
+| `affected_pages` | Page URLs or inspected source files |
+| `implementation_steps` | 1–12 concrete steps |
+| `expected_outcome` | What should differ afterwards |
+| `acceptance_criteria` | 1–8 observable checks |
+| `dependencies` | Other task ids, with no cycle |
+| `limitations` | What the analysis cannot know |
+| `verification` | `reanalysis` \| `manual` |
+
+Cross-field rules: task ids are unique, dependencies exist, the graph is
+acyclic, summary counts match the tasks, and the recommended order lists every
+task once.
+
 ## Relationships
 
 ```text
 AnalysisRequest ──▶ (Phase 2 pipeline) ──▶ AnalysisReport
                                             ├── WebsiteMetadata
                                             ├── DesignFinding ──▶ Evidence[]
-                                            └── Recommendation ──▶ finding ids
+                                            ├── Recommendation ──▶ finding ids
+                                            └── ActionPlan ──▶ ActionTask ──▶ finding ids
 ```
 
 ## Storage plan

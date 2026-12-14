@@ -30,6 +30,7 @@ from degeneric_schemas import (
     ScreenshotStatusResponse,
 )
 
+from degeneric_api.actions import build_action_plan
 from degeneric_api.config import Settings
 from degeneric_api.core.errors import (
     AppError,
@@ -187,6 +188,11 @@ class ScreenshotService:
                 asset=record.asset,
                 analysis=record.analysis,
                 intelligence=record.intelligence,
+                action_plan=build_action_plan(
+                    record.analysis,
+                    record.intelligence,
+                    input_type="screenshot",
+                ),
                 limitations=_limitations(record.analysis),
                 generated_at=record.analysis.generated_at,
             )

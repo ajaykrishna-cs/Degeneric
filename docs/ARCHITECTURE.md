@@ -20,8 +20,9 @@ docs/                         Architecture, methods, setup and release notes
 | Screenshot | Validate image type, dimensions and pixel count; decode and re-encode; run pixel measurements | No DOM, CSS, semantic or interactive measurements |
 | ZIP project | Inspect bounded archive entries and read supported source as text; run static analysis | No uploaded code execution or runtime/viewport measurements |
 | Multi-page URLs | Run URL analysis per page, then compare selected measurements across 2–5 pages | Not every dimension can be compared; difference is not automatically a defect |
+| Action plan | Read stored findings and recommendations, group them by theme, then order tasks by priority and dependencies | Adds no measurement, cannot verify a change and does not modify code |
 
-Reports preserve observations, interpretation and recommendations as distinct fields. Missing data is reported as unavailable rather than treated as a negative finding. Optional AI interpretation is behind a provider interface and disabled by default; deterministic rules remain available without it.
+Reports preserve observations, interpretation, recommendations and the action plan as distinct fields. Missing data is reported as unavailable rather than treated as a negative finding. Optional AI interpretation is behind a provider interface and disabled by default; deterministic rules remain available without it.
 
 ## Main boundaries
 
@@ -31,6 +32,7 @@ Reports preserve observations, interpretation and recommendations as distinct fi
 - `apps/api/screenshot` validates images and measures pixel-level evidence.
 - `apps/api/analysis` evaluates evidence against documented checks.
 - `apps/api/intelligence` adds context and recommendations tied to findings.
+- `apps/api/actions` turns findings and recommendations into an ordered, verifiable action plan without adding evidence.
 - `packages/schemas` owns strict request and response models shared through JSON contracts.
 
 ## Persistence and operational shape

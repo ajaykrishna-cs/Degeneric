@@ -2,14 +2,19 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
+import { ImprovementReportView } from "@/components/improvement-report";
 import { Report } from "@/components/report";
 import { MultiPageReport } from "@/components/multi-page-report";
+import { ReportShell } from "@/components/report-shell";
 import { ScreenshotReportView } from "@/components/screenshot-report";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type {
+  ActionPlan,
   DesignAnalysis,
   DesignIntelligence,
+  ImprovementReport,
+  ImprovementReportRequest,
   IngestionResult,
   IngestionStatusResponse,
   MultiPageResult,
@@ -19,7 +24,9 @@ import type {
 import {
   ApiError,
   errorMessage,
+  getActionPlan,
   getAnalysis,
+  getImprovementReport,
   getIngestionResult,
   getIngestionStatus,
   getIntelligence,
@@ -30,6 +37,7 @@ import {
   startProject,
   startScreenshot,
 } from "@/lib/api";
+import { useImprovementSelection } from "@/lib/improvement-selection";
 import { checkScreenshotFile, screenshotErrorMessage, fileSizeLabel } from "@/lib/screenshot";
 import { checkUrl, urlErrorMessage } from "@/lib/url";
 
@@ -60,6 +68,9 @@ export function AnalysisForm() {
   const [multiUrls, setMultiUrls] = useState("");
   const [analysis, setAnalysis] = useState<DesignAnalysis | null>(null);
   const [intelligence, setIntelligence] = useState<DesignIntelligence | null>(null);
+  const [actionPlan, setActionPlan] = useState<ActionPlan | null>(null);
+  const [improvementReport, setImprovementReport] = useState<ImprovementReport | null>(null);
+  const [improvementError, setImprovementError] = useState<string | null>(null);
   const [shotReport, setShotReport] = useState<ScreenshotReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -69,6 +80,7 @@ export function AnalysisForm() {
   const multiAbortRef = useRef<AbortController | null>(null);
   const reportRef = useRef<HTMLDivElement | null>(null);
   const busy = phase === "starting" || phase === "running";
+  const improvementSelection = useImprovementSelection(improvementReport);
 
   useEffect(() => {
     return () => {
@@ -108,8 +120,31 @@ export function AnalysisForm() {
     setMultiResult(null);
     setAnalysis(null);
     setIntelligence(null);
+    setActionPlan(null);
+    setImprovementReport(null);
+    setImprovementError(null);
     setShotReport(null);
     setError(null);
+  }
+
+  async function loadImprovementReport(
+    payload: ImprovementReportRequest,
+    token: number,
+  ) {
+    try {
+      const report = await getImprovementReport(payload);
+      if (tokenRef.current !== token) return;
+      setImprovementReport(report);
+      setImprovementError(null);
+    } catch (caught) {
+      if (tokenRef.current !== token) return;
+      setImprovementReport(null);
+      setImprovementError(
+        caught instanceof ApiError
+          ? caught.message
+          : "The concise improvement report could not be built from this analysis.",
+      );
+    }
   }
 
   async function runAnalysis(url: string) {
@@ -154,8 +189,9 @@ export function AnalysisForm() {
 
       // The analysis is built when the capture completes. A failure here must
       // not hide the captured evidence, so it is reported separately.
+      let findings: DesignAnalysis | null = null;
       try {
-        const findings = await getAnalysis(current.id);
+        findings = await getAnalysis(current.id);
         if (tokenRef.current !== token) return;
         setAnalysis(findings);
       } catch {
@@ -165,14 +201,49 @@ export function AnalysisForm() {
 
       // Recommendations are separate again: a failure here leaves the
       // measured findings and the captured evidence in place.
+      let reasoning: DesignIntelligence | null = null;
       try {
-        const report = await getIntelligence(current.id);
+        reasoning = await getIntelligence(current.id);
         if (tokenRef.current !== token) return;
-        setIntelligence(report);
+        setIntelligence(reasoning);
       } catch {
         if (tokenRef.current !== token) return;
         setIntelligence(null);
       }
+
+      // The action plan is separate again: a failure leaves the findings and
+      // recommendations in place. The concise report is optional too.
+      let plan: ActionPlan | null = null;
+      try {
+        plan = await getActionPlan(current.id);
+        if (tokenRef.current !== token) return;
+        setActionPlan(plan);
+      } catch {
+        if (tokenRef.current !== token) return;
+        setActionPlan(null);
+      }
+      if (plan) {
+        await loadImprovementReport(
+          {
+            source: {
+              input_type: "url",
+              job_id: current.id,
+              job_ids: [],
+              label: data.website.final_url,
+            },
+            action_plan: plan,
+            analysis: findings,
+            intelligence: reasoning,
+          },
+          token,
+        );
+      } else {
+        setImprovementReport(null);
+        setImprovementError(
+          "The action plan is not available, so the concise report could not be built.",
+        );
+      }
+      if (tokenRef.current !== token) return;
       setPhase("done");
     } catch (caught) {
       if (tokenRef.current !== token) return;
@@ -226,6 +297,29 @@ export function AnalysisForm() {
       setShotReport(report);
       setAnalysis(report.analysis);
       setIntelligence(report.intelligence);
+      setActionPlan(report.action_plan);
+      if (report.action_plan) {
+        await loadImprovementReport(
+          {
+            source: {
+              input_type: "screenshot",
+              job_id: report.id,
+              job_ids: [],
+              label: report.asset.filename,
+            },
+            action_plan: report.action_plan,
+            analysis: report.analysis,
+            intelligence: report.intelligence,
+          },
+          token,
+        );
+      } else {
+        setImprovementReport(null);
+        setImprovementError(
+          "The action plan is not available, so the concise report could not be built.",
+        );
+      }
+      if (tokenRef.current !== token) return;
       setPhase("done");
     } catch (caught) {
       if (tokenRef.current !== token) return;
@@ -271,9 +365,59 @@ export function AnalysisForm() {
         setPhase("error");
         return;
       }
-      setResult(await getIngestionResult(current.id));
-      try { setAnalysis(await getAnalysis(current.id)); } catch { setAnalysis(null); }
-      try { setIntelligence(await getIntelligence(current.id)); } catch { setIntelligence(null); }
+      const data = await getIngestionResult(current.id);
+      if (tokenRef.current !== token) return;
+      setResult(data);
+      let findings: DesignAnalysis | null = null;
+      try {
+        findings = await getAnalysis(current.id);
+        if (tokenRef.current !== token) return;
+        setAnalysis(findings);
+      } catch {
+        if (tokenRef.current !== token) return;
+        setAnalysis(null);
+      }
+      let reasoning: DesignIntelligence | null = null;
+      try {
+        reasoning = await getIntelligence(current.id);
+        if (tokenRef.current !== token) return;
+        setIntelligence(reasoning);
+      } catch {
+        if (tokenRef.current !== token) return;
+        setIntelligence(null);
+      }
+      let plan: ActionPlan | null = null;
+      try {
+        plan = await getActionPlan(current.id);
+        if (tokenRef.current !== token) return;
+        setActionPlan(plan);
+      } catch {
+        if (tokenRef.current !== token) return;
+        setActionPlan(null);
+      }
+      if (plan) {
+        await loadImprovementReport(
+          {
+            source: {
+              input_type: "project",
+              job_id: current.id,
+              job_ids: [],
+              label: selected.name,
+            },
+            action_plan: plan,
+            analysis: findings,
+            intelligence: reasoning,
+            inspected_files: findings?.project_pages ?? [],
+          },
+          token,
+        );
+      } else {
+        setImprovementReport(null);
+        setImprovementError(
+          "The action plan is not available, so the concise report could not be built.",
+        );
+      }
+      if (tokenRef.current !== token) return;
       setPhase("done");
     } catch (caught) {
       if (tokenRef.current !== token) return;
@@ -300,6 +444,32 @@ export function AnalysisForm() {
       const report = await startMultiAnalysis(urls, controller.signal);
       if (tokenRef.current !== token) return;
       setMultiResult(report);
+      setActionPlan(report.action_plan);
+      if (report.action_plan) {
+        await loadImprovementReport(
+          {
+            source: {
+              input_type: "multi_page",
+              job_id: null,
+              job_ids: report.pages.map((page) => page.result.id),
+              label: `${report.pages.length} pages`,
+            },
+            action_plan: report.action_plan,
+            analysis: null,
+            intelligence: null,
+            page_labels: report.pages.map(
+              (page) => page.result.website.final_url,
+            ),
+          },
+          token,
+        );
+      } else {
+        setImprovementReport(null);
+        setImprovementError(
+          "The action plan is not available, so the concise report could not be built.",
+        );
+      }
+      if (tokenRef.current !== token) return;
       setPhase("done");
     } catch (caught) {
       if (tokenRef.current !== token) return;
@@ -650,15 +820,101 @@ export function AnalysisForm() {
       {phase === "done" ? (
         <div ref={reportRef} className="scroll-mt-6">
           {shotReport ? (
-            <ScreenshotReportView report={shotReport} onReset={reset} />
+            <ReportShell
+              improvementAvailable={Boolean(improvementReport)}
+              improvementError={improvementError}
+              improvement={
+                improvementReport ? (
+                  <ImprovementReportView
+                    report={improvementReport}
+                    selection={improvementSelection}
+                    title={shotReport.asset.filename}
+                    visuals={[
+                      {
+                        label: "Uploaded screenshot",
+                        url: shotReport.asset.image_url,
+                        width: shotReport.asset.width,
+                        height: shotReport.asset.height,
+                      },
+                    ]}
+                    onReset={reset}
+                  />
+                ) : null
+              }
+              technical={<ScreenshotReportView report={shotReport} onReset={reset} />}
+            />
           ) : multiResult ? (
-            <MultiPageReport report={multiResult} onReset={reset} />
+            <ReportShell
+              improvementAvailable={Boolean(improvementReport)}
+              improvementError={improvementError}
+              improvement={
+                improvementReport ? (
+                  <ImprovementReportView
+                    report={improvementReport}
+                    selection={improvementSelection}
+                    title="Cross-page consistency"
+                    subtitle="Cross-page comparison"
+                    pages={multiResult.pages.map(({ result: page }) => ({
+                      label: page.website.title || page.website.final_url,
+                      url: page.website.final_url,
+                    }))}
+                    visuals={multiResult.pages
+                      .flatMap(({ result: page }) =>
+                        Object.entries(page.captures)
+                          .filter(([, capture]) => capture.screenshot_url)
+                          .slice(0, 1)
+                          .map(([viewport, capture]) => ({
+                            label: `${page.website.final_url} · ${viewport}`,
+                            url: capture.screenshot_url,
+                            viewport,
+                            width: capture.image_width,
+                            height: capture.image_height,
+                          })),
+                      )
+                      .slice(0, 3)}
+                    onReset={reset}
+                  />
+                ) : null
+              }
+              technical={<MultiPageReport report={multiResult} onReset={reset} />}
+            />
           ) : result ? (
-            <Report
-              result={result}
-              analysis={analysis}
-              intelligence={intelligence}
-              onReset={reset}
+            <ReportShell
+              improvementAvailable={Boolean(improvementReport)}
+              improvementError={improvementError}
+              improvement={
+                improvementReport ? (
+                  <ImprovementReportView
+                    report={improvementReport}
+                    selection={improvementSelection}
+                    title={result.website.title ?? result.website.final_url}
+                    subtitle={result.website.description}
+                    visuals={Object.entries(result.captures)
+                      .filter(([, capture]) => capture.screenshot_url)
+                      .map(([viewport, capture]) => ({
+                        label: `${viewport} capture`,
+                        url: capture.screenshot_url,
+                        viewport,
+                        width: capture.image_width,
+                        height: capture.image_height,
+                      }))
+                      .slice(0, 2)}
+                    projectFiles={
+                      analysis?.input_type === "project" ? (analysis.project_pages ?? []) : []
+                    }
+                    onReset={reset}
+                  />
+                ) : null
+              }
+              technical={
+                <Report
+                  result={result}
+                  analysis={analysis}
+                  intelligence={intelligence}
+                  actionPlan={actionPlan}
+                  onReset={reset}
+                />
+              }
             />
           ) : null}
         </div>

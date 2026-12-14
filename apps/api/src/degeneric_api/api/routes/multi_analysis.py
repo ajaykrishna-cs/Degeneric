@@ -15,6 +15,7 @@ from degeneric_schemas import (
 from degeneric_schemas.ingestion import default_viewports
 from fastapi import APIRouter, Depends, Request
 
+from degeneric_api.actions import build_multi_page_action_plan
 from degeneric_api.analysis.multi_page import compare_pages
 from degeneric_api.config import Settings, get_settings
 from degeneric_api.core.errors import (
@@ -89,12 +90,20 @@ async def analyse_multiple_pages(
         except IntelligenceUnavailableError:
             intelligence.append(None)
     comparison = compare_pages(results, analyses, intelligence)
+    action_plan = build_multi_page_action_plan(
+        [
+            (url, analysis, reasoning)
+            for url, analysis, reasoning in zip(urls, analyses, intelligence, strict=True)
+        ],
+        comparison,
+    )
     response = MultiPageResult(
         pages=[
             {"result": result, "analysis": analysis, "intelligence": reasoning}
             for result, analysis, reasoning in zip(results, analyses, intelligence, strict=True)
         ],
         comparison=comparison,
+        action_plan=action_plan,
     )
     logger.info(
         "multi_analysis_response_validated",
@@ -108,6 +117,7 @@ async def analyse_multiple_pages(
                     len(page.intelligence.recommendations) if page.intelligence else 0
                     for page in response.pages
                 ),
+                "action_tasks_generated": len(action_plan.tasks),
                 "response_validation": "passed",
                 "final_status": "completed",
             }

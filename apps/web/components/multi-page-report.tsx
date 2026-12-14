@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionPlanPanel } from "@/components/action-plan";
 import { Report } from "@/components/report";
 import type { MultiPageResult } from "@/lib/api";
 
@@ -64,7 +65,11 @@ export function MultiPageReport({
               </thead>
               <tbody>
                 {comparison.findings.map((finding) => (
-                  <tr key={finding.id} className="border-b border-line align-top last:border-0">
+                  <tr
+                    key={finding.id}
+                    id={`finding-${finding.id}`}
+                    className="scroll-mt-6 border-b border-line align-top last:border-0"
+                  >
                     <td className="px-3 py-3">
                       <p className="font-medium text-ink">{finding.title}</p>
                       <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted">{finding.description}</p>
@@ -112,6 +117,8 @@ export function MultiPageReport({
         </p>
       </section>
 
+      <ActionPlanPanel plan={report.action_plan} index="02" />
+
       {report.pages.map(({ result, analysis, intelligence }, index) => (
         <section key={result.id} id={`page-${result.id}`} className="mt-16 scroll-mt-6 border-t-2 border-ink/20 pt-2">
           <p className="mt-4 font-mono text-[0.65rem] uppercase tracking-[0.2em] text-accent">
@@ -123,6 +130,7 @@ export function MultiPageReport({
             intelligence={intelligence}
             onReset={onReset}
             showReset={false}
+            showActionPlan={false}
           />
         </section>
       ))}

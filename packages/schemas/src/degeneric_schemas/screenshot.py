@@ -19,6 +19,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from degeneric_schemas.action_plan import ActionPlan
 from degeneric_schemas.base import DegenericModel
 from degeneric_schemas.design_analysis import DesignAnalysis
 from degeneric_schemas.ingestion import IngestionErrorInfo, IngestionStatus
@@ -68,5 +69,6 @@ class ScreenshotReport(DegenericModel):
     asset: ScreenshotAsset
     analysis: DesignAnalysis
     intelligence: DesignIntelligence | None = None
+    action_plan: ActionPlan | None = None
     limitations: list[str] = Field(default_factory=list, max_length=12)
     generated_at: datetime

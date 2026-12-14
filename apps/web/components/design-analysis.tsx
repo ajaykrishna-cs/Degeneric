@@ -7,6 +7,7 @@ import {
   formatObservedValue,
   sortFindings,
 } from "@/lib/analysis";
+import { findingAnchorId } from "@/lib/action-plan";
 import { label } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +68,10 @@ function EvidenceList({ finding }: { finding: AnalysisFinding }) {
 
 function FindingRow({ finding }: { finding: AnalysisFinding }) {
   return (
-    <li className="border-b border-line py-4 last:border-b-0">
+    <li
+      id={findingAnchorId(finding.id)}
+      className="scroll-mt-6 border-b border-line py-4 last:border-b-0"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="max-w-xl text-base leading-snug text-ink">{finding.title}</h4>
         <div className="flex shrink-0 items-center gap-2">

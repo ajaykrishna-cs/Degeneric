@@ -251,6 +251,7 @@ export interface MultiPageResult {
     limitations: string[];
     action_prompts: string[];
   };
+  action_plan: ActionPlan | null;
 }
 
 /* ---- Phase 4 design intelligence (mirrors intelligence.py) ---- */
@@ -416,7 +417,316 @@ export interface ScreenshotReport {
   asset: ScreenshotAsset;
   analysis: DesignAnalysis;
   intelligence: DesignIntelligence | null;
+  action_plan: ActionPlan | null;
   limitations: string[];
+  generated_at: string;
+}
+
+/* ---- Phase 9 action plan (mirrors action_plan.py) ---- */
+
+export type ActionAnalysisMethod = AnalysisMethod | "multi_page";
+export type ActionPriority = "high" | "medium" | "low";
+export type ActionEffort = "small" | "medium" | "large";
+export type ActionInputType = "url" | "screenshot" | "project" | "multi_page";
+export type VerificationMethod = "reanalysis" | "manual";
+
+export interface ActionEvidence {
+  finding_id: string;
+  dimension: Dimension;
+  title: string;
+  observed: Record<string, unknown>;
+  elements: string[];
+  viewports: string[];
+  analysis_method: ActionAnalysisMethod;
+  page_url: string | null;
+}
+
+export interface ActionTask {
+  id: string;
+  title: string;
+  dimension: Dimension;
+  theme?: string | null;
+  priority: ActionPriority;
+  effort: ActionEffort;
+  priority_reason: string;
+  why_it_matters: string;
+  evidence: ActionEvidence[];
+  recommendation_ids: string[];
+  affected_pages: string[];
+  implementation_steps: string[];
+  expected_outcome: string;
+  acceptance_criteria: string[];
+  dependencies: string[];
+  limitations: string[];
+  verification: VerificationMethod;
+}
+
+export interface ActionPlanSummary {
+  total: number;
+  by_priority: Record<string, number>;
+  by_effort: Record<string, number>;
+  start_here: string[];
+  recommended_order: string[];
+}
+
+export interface ActionPlan {
+  id: string;
+  status: "completed";
+  input_type: ActionInputType;
+  tasks: ActionTask[];
+  summary: ActionPlanSummary;
+  limitations: string[];
+  engine: { name: string; version: string; prompt_versions: Record<string, string> };
+  generated_at: string;
+}
+
+/* ---- Phase 10 improvement report (mirrors improvement.py) ---- */
+
+export type ImprovementMode = "conservative" | "ambitious";
+export type PracticeType = "design_principle" | "engineering_recommendation";
+export type VisualEvidenceKind = "page_capture" | "image" | "region";
+export type VerificationState = "verified" | "partial" | "unverified" | "rejected";
+export type ResearchSourceType =
+  | "peer_reviewed"
+  | "academic"
+  | "usability_research"
+  | "standard"
+  | "design_guidance"
+  | "organisation_report";
+export type StudyDesign = "experiment" | "observational" | "review" | "standard" | "practice";
+export type ClaimKind = "causal" | "associative" | "normative" | "practice";
+export type EvidenceStrength = "strong" | "moderate" | "practice";
+export type ResearchStance = "supports" | "contradicts" | "mixed";
+export type PublicationPrecision = "year" | "full_date" | "unknown";
+
+export interface PublicationInfo {
+  year: number | null;
+  full_date: string | null;
+  precision: PublicationPrecision;
+}
+
+export interface ClaimLocator {
+  page: string | null;
+  section: string | null;
+  figure: string | null;
+  table: string | null;
+  criterion: string | null;
+}
+
+export interface Methodology {
+  design: string | null;
+  sample: string | null;
+  setting: string | null;
+  task: string | null;
+  measure: string | null;
+}
+
+export interface ResearchContext {
+  population: string | null;
+  device: string | null;
+  domain: string | null;
+  year: number | null;
+}
+
+export interface ResearchReference {
+  source_id: string;
+  claim_id: string;
+  title: string;
+  authors: string[];
+  publisher: string;
+  published: PublicationInfo;
+  url: string | null;
+  doi: string | null;
+  citation: string | null;
+  source_type: ResearchSourceType;
+  study_design: StudyDesign;
+  evidence_strength: EvidenceStrength;
+  claim: string;
+  claim_kind: ClaimKind;
+  locator: ClaimLocator;
+  methodology: Methodology | null;
+  context: ResearchContext | null;
+  limitations: string[];
+  stance: ResearchStance;
+  relevance: string | null;
+  verification_state: VerificationState;
+}
+
+export interface UnverifiedReference {
+  source_id: string;
+  claim_id: string;
+  title: string;
+  citation: string;
+  verification_state: "partial" | "unverified";
+  reason: string;
+}
+
+export interface ResearchBasis {
+  kind: "research_finding";
+  reference: ResearchReference;
+  note: string | null;
+}
+
+export interface StandardBasis {
+  kind: "normative_standard";
+  reference: ResearchReference;
+  note: string | null;
+}
+
+export interface PracticeBasis {
+  kind: "established_practice";
+  practice_type: PracticeType;
+  name: string;
+  note: string;
+  principle_id: string | null;
+  limitations: string[];
+}
+
+export interface MeasurementBasis {
+  kind: "direct_measurement";
+  finding_ids: string[];
+  summary: string;
+  viewports: string[];
+  analysis_method: ActionAnalysisMethod;
+}
+
+export type EvidenceBasis =
+  | ResearchBasis
+  | StandardBasis
+  | PracticeBasis
+  | MeasurementBasis;
+
+export interface VisualEvidenceRef {
+  kind: VisualEvidenceKind;
+  label: string;
+  url: string | null;
+  finding_ids: string[];
+  viewport: string | null;
+}
+
+export interface ImprovementSource {
+  input_type: ActionInputType;
+  job_id: string | null;
+  job_ids: string[];
+  label: string;
+}
+
+export interface ImprovementOpportunity {
+  task_id: string;
+  task_ids: string[];
+  title: string;
+  dimension: Dimension;
+  priority: ActionPriority;
+  why_it_matters: string;
+  recommended_change: string | null;
+  evidence_bases: EvidenceBasis[];
+  recommendation_ids: string[];
+  expected_outcome: string;
+  acceptance_criteria: string[];
+  verification: VerificationMethod;
+  affected_pages: string[];
+  limitations: string[];
+  visual_evidence: VisualEvidenceRef[];
+  anchor: string | null;
+}
+
+export interface ImprovementSummary {
+  headline: string;
+  task_count: number;
+  opportunity_count: number;
+  remaining_task_count: number;
+  verified_reference_count: number;
+  unverified_reference_count: number;
+  default_selected_ids: string[];
+}
+
+export interface ImprovementSelection {
+  mode: ImprovementMode;
+  selected_task_ids: string[];
+  conservative_default_ids: string[];
+  ambitious_default_ids: string[];
+  available_task_ids: string[];
+  selected_task_count: number;
+  total_task_count: number;
+}
+
+export interface ImprovementReport {
+  id: string;
+  status: "completed";
+  input_type: ActionInputType;
+  mode: ImprovementMode;
+  source: ImprovementSource;
+  summary: ImprovementSummary;
+  selection: ImprovementSelection | null;
+  opportunities: ImprovementOpportunity[];
+  verified_references: ResearchReference[];
+  unverified_references: UnverifiedReference[];
+  action_plan: ActionPlan;
+  intelligence: DesignIntelligence | null;
+  context: WebsiteContext | null;
+  visual_evidence: VisualEvidenceRef[];
+  limitations: string[];
+  engine: { name: string; version: string; prompt_versions: Record<string, string> };
+  generated_at: string;
+}
+
+export interface ImprovementReportRequest {
+  source: ImprovementSource;
+  action_plan: ActionPlan;
+  analysis?: DesignAnalysis | null;
+  intelligence?: DesignIntelligence | null;
+  page_labels?: string[];
+  inspected_files?: string[];
+}
+
+export interface ImprovementPromptRequest {
+  source: ImprovementSource;
+  action_plan: ActionPlan;
+  mode: ImprovementMode;
+  selected_task_ids: string[];
+  analysis?: DesignAnalysis | null;
+  intelligence?: DesignIntelligence | null;
+  page_labels?: string[];
+  inspected_files?: string[];
+  page_title?: string | null;
+  page_description?: string | null;
+}
+
+export interface PromptTaskSummary {
+  task_id: string;
+  title: string;
+  priority: ActionPriority;
+  dimension: Dimension | null;
+  theme: string | null;
+  depends_on: string[];
+}
+
+export interface PromptSections {
+  context: string;
+  objective: string;
+  repository_inspection: string;
+  improvements: string;
+  evidence: string;
+  coordination: string;
+  constraints: string;
+  verification: string;
+  final_report: string;
+}
+
+export interface ImprovementPrompt {
+  id: string;
+  mode: ImprovementMode;
+  source: ImprovementSource;
+  selected_task_ids: string[];
+  included_tasks: PromptTaskSummary[];
+  fingerprint: string;
+  markdown: string;
+  character_count: number;
+  sections: PromptSections;
+  verified_references: ResearchReference[];
+  limitations: string[];
+  truncated: boolean;
+  engine: { name: string; version: string; prompt_versions: Record<string, string> };
   generated_at: string;
 }
 
@@ -622,6 +932,32 @@ export function getScreenshotReport(id: string): Promise<ScreenshotReport> {
   return request<ScreenshotReport>(`/api/v1/screenshots/${encodeURIComponent(id)}/report`);
 }
 
+export function getActionPlan(id: string): Promise<ActionPlan> {
+  return request<ActionPlan>(`/api/v1/ingestions/${encodeURIComponent(id)}/action-plan`);
+}
+
+export function getScreenshotActionPlan(id: string): Promise<ActionPlan> {
+  return request<ActionPlan>(`/api/v1/screenshots/${encodeURIComponent(id)}/action-plan`);
+}
+
+export function getImprovementReport(
+  payload: ImprovementReportRequest,
+): Promise<ImprovementReport> {
+  return request<ImprovementReport>("/api/v1/improvement-report", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getImprovementPrompt(
+  payload: ImprovementPromptRequest,
+): Promise<ImprovementPrompt> {
+  return request<ImprovementPrompt>("/api/v1/improvement-prompt", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 /** Turn an API-relative screenshot path into a full URL. */
 export function artifactUrl(path: string | null | undefined): string | null {
   if (!path) return null;
@@ -668,6 +1004,8 @@ export function errorMessage(code: string, fallback?: string): string {
       return "The design analysis could not be built for this capture.";
     case "INTELLIGENCE_UNAVAILABLE":
       return "The design recommendations could not be built for this capture.";
+    case "PROMPT_TOO_LARGE":
+      return "The selected tasks cannot fit in the 40,000-character prompt limit. Select fewer tasks and try again.";
     default:
       return fallback && fallback.length > 0 ? fallback : "Something went wrong. Try again.";
   }

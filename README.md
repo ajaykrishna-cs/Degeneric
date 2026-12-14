@@ -1,6 +1,6 @@
 # Degeneric
 
-Degeneric analyses website design and reports measured findings with their evidence. It accepts a public URL, a screenshot, a ZIP of website source, or 2–5 related page URLs. It helps teams inspect typography, colour, layout, components, content presentation, responsiveness and selected accessibility signals. It does not rewrite source code or produce an overall design score.
+Degeneric analyses website design and reports measured findings with their evidence. It accepts a public URL, a screenshot, a ZIP of website source, or 2–5 related page URLs. It helps teams inspect typography, colour, layout, components, content presentation, responsiveness and selected accessibility signals, then gives an ordered action plan with evidence and acceptance criteria. It does not rewrite source code or produce an overall design score.
 
 ## How it works
 
@@ -8,12 +8,13 @@ Degeneric analyses website design and reports measured findings with their evide
 - **Screenshot:** PNG, JPEG and WebP files are validated, re-encoded and analysed as pixels. The report states that DOM and CSS measurements are unavailable.
 - **ZIP project:** HTML, React and Next.js source is inspected statically. Uploaded code is never run; runtime layout and viewport measurements are unavailable.
 - **Multi-page URLs:** 2–5 pages are captured and analysed individually, then compared on selected repeated design patterns. Differences are evidence for review, not automatic defects.
+- **Action plan:** findings and recommendations become ordered tasks with evidence, implementation steps, dependencies, expected outcomes and acceptance criteria. Each task says whether it is verified by re-analysis or by hand.
 
 All input modes use the same finding and recommendation contracts, while reporting their different limits. Optional AI interpretation is off by default; deterministic rules work without an AI service.
 
 ## Project status
 
-Phases 1–7 are implemented. Phase 8 is the release-hardening phase. The current implementation supports all four input modes, but release readiness still depends on running the checks in CI and completing the checklist in [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md). Jobs and screenshots are held in process-local storage with a time-to-live; this is intended for low-volume evaluation, not a multi-instance production service.
+Phases 1–9 are implemented. The current implementation supports all four input modes and adds an actionable redesign plan to every report. Release readiness still depends on running the checks in CI and completing the checklist in [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md). Jobs and screenshots are held in process-local storage with a time-to-live; this is intended for low-volume evaluation, not a multi-instance production service.
 
 ## Requirements
 
@@ -86,6 +87,7 @@ The API performs URL validation and capture, validates uploads, inspects ZIP con
 - [Website ingestion and URL safety](docs/INGESTION.md)
 - [Screenshot processing](docs/SCREENSHOT.md)
 - [Recommendation engine](docs/INTELLIGENCE.md)
+- [Action plan engine](docs/ACTION_PLAN.md)
 - [Initial release checklist](docs/RELEASE_CHECKLIST.md)
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [Design principles](docs/DESIGN_FRAMEWORK.md)
@@ -101,6 +103,7 @@ The API performs URL validation and capture, validates uploads, inspects ZIP con
 - Screenshot pixel analysis cannot identify DOM semantics, exact CSS, device pixel ratio or interactive behavior.
 - ZIP inspection is static and bounded; it cannot measure runtime styles, JavaScript behavior or responsive rendering.
 - Multi-page analysis only compares selected measurable patterns and cannot infer whether a difference is intentional.
+- The action plan is deterministic guidance. It cannot verify a change by itself, and it does not estimate time, cost or business impact. Screenshot and ZIP tasks stay conceptual because source or runtime access is limited.
 - Accessibility findings are a limited heuristic review, not a WCAG conformance audit.
 
 ## License
