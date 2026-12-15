@@ -13,6 +13,7 @@ import re
 import shutil
 import tempfile
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -37,6 +38,7 @@ from degeneric_api.core.errors import (
     NotFoundError,
     ScreenshotNotReadyError,
     ScreenshotUnavailableError,
+    TooManyRequestsError,
 )
 from degeneric_api.intelligence import build_intelligence
 from degeneric_api.intelligence.providers import ReasoningProvider
@@ -112,6 +114,7 @@ class ScreenshotService:
         )
         self._storage_root = storage_root or self._default_storage_root(settings)
         self._storage_root.mkdir(parents=True, exist_ok=True)
+        self._purge_stale_directories()
         self._closed = False
 
     # -- public API -------------------------------------------------------
@@ -123,6 +126,9 @@ class ScreenshotService:
         corrupted image is refused with its own error code instead of
         appearing as a failed job.
         """
+        with self._lock:
+            self._purge_expired_locked()
+            self._check_capacity_locked()
         name = _display_name(filename)
         loaded = load_screenshot(
             data,
@@ -153,10 +159,20 @@ class ScreenshotService:
             image_url=IMAGE_URL.format(job_id=job_id),
             uploaded_at=record.created_at,
         )
-        with self._lock:
-            self._purge_expired_locked()
-            self._jobs[job_id] = record
-        self._executor.submit(self._run, job_id, loaded)
+        try:
+            with self._lock:
+                self._purge_expired_locked()
+                self._check_capacity_locked()
+                self._jobs[job_id] = record
+            self._executor.submit(self._run, job_id, loaded)
+        except TooManyRequestsError:
+            shutil.rmtree(job_dir, ignore_errors=True)
+            raise
+        except RuntimeError:
+            with self._lock:
+                self._jobs.pop(job_id, None)
+            shutil.rmtree(job_dir, ignore_errors=True)
+            raise
         logger.info("screenshot_submitted", extra={"extra_fields": {"job_id": job_id}})
         with self._lock:
             return self._jobs[job_id].response()
@@ -327,6 +343,31 @@ class ScreenshotService:
 
     def _job_dir(self, job_id: str) -> Path:
         return self._storage_root / job_id
+
+    def _check_capacity_locked(self) -> None:
+        """Refuse new jobs when the pool and its small queue are full."""
+        capacity = self.settings.screenshot_max_workers + self.settings.screenshot_max_queue
+        active = sum(
+            1 for record in self._jobs.values() if record.status in {"queued", "processing"}
+        )
+        if active >= capacity:
+            raise TooManyRequestsError("The analysis queue is full. Wait a moment and try again.")
+
+    def _purge_stale_directories(self) -> None:
+        """Remove old job folders left by an earlier process."""
+        cutoff = time.time() - self.settings.ingestion_job_ttl_seconds
+        try:
+            children = list(self._storage_root.iterdir())
+        except OSError:
+            return
+        for child in children:
+            if not child.is_dir():
+                continue
+            try:
+                if child.stat().st_mtime < cutoff:
+                    shutil.rmtree(child, ignore_errors=True)
+            except OSError:
+                continue
 
     def _purge_expired_locked(self) -> None:
         cutoff = _now() - timedelta(seconds=self.settings.ingestion_job_ttl_seconds)

@@ -111,6 +111,13 @@ class ImageTooLargeError(AppError):
     code = "IMAGE_TOO_LARGE"
 
 
+class TooManyRequestsError(AppError):
+    """Too many jobs are queued or too many requests arrived at once."""
+
+    status_code = 429
+    code = "TOO_MANY_REQUESTS"
+
+
 class ScreenshotNotReadyError(AppError):
     """The screenshot report was requested before the analysis finished."""
 

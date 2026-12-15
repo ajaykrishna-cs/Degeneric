@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Instrument_Serif, Inter_Tight, JetBrains_Mono } from "next/font/google";
 
+import { SiteFooter } from "@/components/site-footer";
+
 import "./globals.css";
 
 const sans = Inter_Tight({
@@ -32,7 +34,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
-      <body className="font-sans text-ink antialiased">{children}</body>
+      <body className="flex min-h-screen flex-col font-sans text-ink antialiased">
+        {children}
+        <SiteFooter />
+      </body>
     </html>
   );
 }

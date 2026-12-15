@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { API_BASE_URL, artifactUrl, errorMessage } from "./api";
+import {
+  API_BASE_URL,
+  ApiError,
+  artifactUrl,
+  errorMessage,
+  startIngestion,
+  startScreenshot,
+} from "./api";
 import { px, timestamp } from "./format";
 
 describe("artifactUrl", () => {
@@ -29,7 +36,10 @@ describe("errorMessage", () => {
       "API_ROUTE_NOT_FOUND",
       "INGESTION_NOT_READY",
       "INGESTION_FAILED",
+      "TOO_MANY_REQUESTS",
+      "REQUEST_TOO_LARGE",
       "NETWORK_ERROR",
+      "API_UNAVAILABLE",
     ]) {
       expect(errorMessage(code).length).toBeGreaterThan(10);
     }
@@ -47,6 +57,62 @@ describe("errorMessage", () => {
   it("explains when the configured API does not expose a submit route", () => {
     expect(errorMessage("API_ROUTE_NOT_FOUND")).toContain("current analysis routes");
     expect(errorMessage("API_ROUTE_NOT_FOUND")).toContain("project folder");
+  });
+});
+
+describe("server failures", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const proxyFailure = () => new Response("Internal Server Error", { status: 500 });
+
+  it("reports an unavailable API for a plain URL submit failure", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => proxyFailure()));
+
+    const caught = await startIngestion("https://example.com").catch(
+      (error: unknown) => error,
+    );
+
+    expect(caught).toBeInstanceOf(ApiError);
+    expect(caught).toMatchObject({ code: "API_UNAVAILABLE", status: 500 });
+    expect((caught as Error).message).toBe(
+      "The analysis server is unavailable. Start or restart the API and try again.",
+    );
+  });
+
+  it("reports an unavailable API for a plain screenshot submit failure", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => proxyFailure()));
+    const file = new File(["image"], "page.png", { type: "image/png" });
+
+    const caught = await startScreenshot(file).catch((error: unknown) => error);
+
+    expect(caught).toBeInstanceOf(ApiError);
+    expect(caught).toMatchObject({ code: "API_UNAVAILABLE", status: 500 });
+    expect((caught as Error).message).toContain("Start or restart the API");
+  });
+
+  it("keeps a structured API error instead of masking it as unavailable", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              error: { code: "INGESTION_FAILED", message: "The capture failed." },
+            }),
+            { status: 500, headers: { "Content-Type": "application/json" } },
+          ),
+      ),
+    );
+
+    const caught = await startIngestion("https://example.com").catch(
+      (error: unknown) => error,
+    );
+
+    expect(caught).toMatchObject({
+      code: "INGESTION_FAILED",
+      status: 500,
+      message: "The capture failed.",
+    });
   });
 });
 

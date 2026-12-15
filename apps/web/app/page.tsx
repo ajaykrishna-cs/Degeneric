@@ -7,7 +7,7 @@ const REPO_URL = "https://github.com/ajaykrishna-cs/Degeneric";
 
 export default function HomePage() {
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1180px] flex-col px-6 md:px-10">
+    <div className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col px-6 md:px-10">
       <header className="flex items-center justify-between gap-4 py-6">
         <p className="font-mono text-xs uppercase tracking-[0.32em] text-ink">Degeneric</p>
         <div className="flex items-center gap-5">
@@ -66,13 +66,6 @@ export default function HomePage() {
           </p>
         </section>
       </main>
-
-      <footer className="mt-24 flex flex-col gap-4 border-t border-line py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
-        <p>Degeneric — beyond generic design.</p>
-        <p className="font-mono text-[0.65rem] uppercase tracking-[0.18em]">
-          MIT licensed · URL, image, project and multi-page analysis
-        </p>
-      </footer>
     </div>
   );
 }

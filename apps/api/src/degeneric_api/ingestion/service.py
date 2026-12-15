@@ -16,6 +16,7 @@ import re
 import shutil
 import tempfile
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -50,6 +51,7 @@ from degeneric_api.core.errors import (
     IntelligenceUnavailableError,
     NotFoundError,
     RenderFailedError,
+    TooManyRequestsError,
     UnsupportedInputError,
 )
 from degeneric_api.ingestion.project import UnsafeProject, inspect_project
@@ -134,6 +136,7 @@ class IngestionService:
         )
         self._storage_root = storage_root or self._default_storage_root(settings)
         self._storage_root.mkdir(parents=True, exist_ok=True)
+        self._purge_stale_directories()
         self._closed = False
 
     # -- public API -------------------------------------------------------
@@ -151,8 +154,14 @@ class IngestionService:
         record = _JobRecord(id=job_id, original_url=parsed.url, viewports=list(viewports))
         with self._lock:
             self._purge_expired_locked()
+            self._check_capacity_locked()
             self._jobs[job_id] = record
-        self._executor.submit(self._run, job_id, parsed.url, list(viewports))
+        try:
+            self._executor.submit(self._run, job_id, parsed.url, list(viewports))
+        except RuntimeError:
+            with self._lock:
+                self._jobs.pop(job_id, None)
+            raise
         logger.info("ingestion_submitted", extra={"extra_fields": {"job_id": job_id}})
         with self._lock:
             return self._jobs[job_id].response()
@@ -165,8 +174,14 @@ class IngestionService:
         record = _JobRecord(id=job_id, original_url=f"project://{filename}", viewports=[])
         with self._lock:
             self._purge_expired_locked()
+            self._check_capacity_locked()
             self._jobs[job_id] = record
-        self._executor.submit(self._run_project, job_id, data)
+        try:
+            self._executor.submit(self._run_project, job_id, data)
+        except RuntimeError:
+            with self._lock:
+                self._jobs.pop(job_id, None)
+            raise
         with self._lock:
             return self._jobs[job_id].response()
 
@@ -564,6 +579,31 @@ class IngestionService:
 
     def _job_dir(self, job_id: str) -> Path:
         return self._storage_root / job_id
+
+    def _check_capacity_locked(self) -> None:
+        """Refuse new jobs when the pool and its small queue are full."""
+        capacity = self.settings.ingestion_max_workers + self.settings.ingestion_max_queue
+        active = sum(
+            1 for record in self._jobs.values() if record.status in {"queued", "processing"}
+        )
+        if active >= capacity:
+            raise TooManyRequestsError("The analysis queue is full. Wait a moment and try again.")
+
+    def _purge_stale_directories(self) -> None:
+        """Remove old job folders left by an earlier process."""
+        cutoff = time.time() - self.settings.ingestion_job_ttl_seconds
+        try:
+            children = list(self._storage_root.iterdir())
+        except OSError:
+            return
+        for child in children:
+            if not child.is_dir():
+                continue
+            try:
+                if child.stat().st_mtime < cutoff:
+                    shutil.rmtree(child, ignore_errors=True)
+            except OSError:
+                continue
 
     def _purge_expired_locked(self) -> None:
         cutoff = _now() - timedelta(seconds=self.settings.ingestion_job_ttl_seconds)

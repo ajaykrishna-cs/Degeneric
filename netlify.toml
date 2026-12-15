@@ -1,0 +1,14 @@
+# Netlify configuration for the Degeneric frontend.
+# The Next.js app lives in a subfolder of the repository.
+[build]
+  base = "apps/web"
+  command = "npm ci && npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+# Netlify applies its OpenNext Next.js adapter automatically at build time.
+# Do not add [[plugins]] or pin @netlify/plugin-nextjs; that opts into the
+# legacy plugin system and stops automatic adapter updates.

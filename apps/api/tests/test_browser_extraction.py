@@ -84,6 +84,50 @@ PLAIN_PAGE = """<!doctype html>
 <html><body><main><h1>No metadata here</h1><p>Short page.</p></main></body></html>
 """
 
+SERVICE_WORKER_PAGE = """<!doctype html>
+<html lang="en">
+  <head><title>Service worker policy</title></head>
+  <body>
+    <main><p>Checking service worker registration.</p></main>
+    <script>
+      (async () => {
+        let state = 'blocked';
+        try {
+          if (navigator.serviceWorker) {
+            await navigator.serviceWorker.register('/sw.js').catch(() => {});
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            const registrations = await navigator.serviceWorker.getRegistrations();
+            state = registrations.length === 0 ? 'blocked' : 'registered';
+          }
+        } catch (error) {
+          state = 'blocked';
+        }
+        const marker = document.createElement('h1');
+        marker.textContent = state;
+        document.body.appendChild(marker);
+      })();
+    </script>
+  </body>
+</html>
+"""
+
+SERVICE_WORKER_SCRIPT = "self.addEventListener('install', () => self.skipWaiting());\n"
+
+WEBSOCKET_PAGE = """<!doctype html>
+<html lang="en">
+  <head><title>WebSocket policy</title></head>
+  <body>
+    <main><h1>WebSocket check</h1></main>
+    <script>
+      const target = new URLSearchParams(location.search).get('target');
+      const socket = new WebSocket(target);
+      socket.onopen = () => { document.title = 'socket-open'; };
+      socket.onerror = () => { document.title = 'socket-blocked'; };
+    </script>
+  </body>
+</html>
+"""
+
 IMAGE = (
     '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">'
     '<rect width="120" height="80" fill="#b03e1a"/></svg>'
@@ -127,6 +171,9 @@ def site() -> str:
         (root / "index.html").write_text(PAGE, encoding="utf-8")
         (root / "js.html").write_text(JS_PAGE, encoding="utf-8")
         (root / "plain.html").write_text(PLAIN_PAGE, encoding="utf-8")
+        (root / "sw.html").write_text(SERVICE_WORKER_PAGE, encoding="utf-8")
+        (root / "sw.js").write_text(SERVICE_WORKER_SCRIPT, encoding="utf-8")
+        (root / "ws.html").write_text(WEBSOCKET_PAGE, encoding="utf-8")
         (root / "image.svg").write_text(IMAGE, encoding="utf-8")
         handler = functools.partial(QuietHandler, directory=str(root))
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -210,6 +257,51 @@ def test_redirect_is_followed_and_counted(site: str) -> None:
     result = render(BrowserRenderer(settings()), f"{site}/redirect", VIEWPORTS[:1])
     assert result.views[0].redirect_count == 1
     assert result.views[0].final_url.endswith("/")
+
+
+def test_service_workers_are_blocked(site: str) -> None:
+    result = render(BrowserRenderer(settings()), f"{site}/sw.html", VIEWPORTS[:1])
+    extraction = PageExtraction.model_validate(result.views[0].extraction)
+    assert extraction.structure.headings[-1].text == "blocked"
+
+
+def test_websocket_connections_are_blocked(site: str) -> None:
+    import socket
+    import time
+
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(5)
+    listener.settimeout(0.1)
+    port = listener.getsockname()[1]
+    accepted: list[tuple[str, int]] = []
+    stop = threading.Event()
+
+    def accept_loop() -> None:
+        while not stop.is_set():
+            try:
+                connection, address = listener.accept()
+            except TimeoutError:
+                continue
+            except OSError:
+                break
+            accepted.append(address)
+            connection.close()
+
+    thread = threading.Thread(target=accept_loop, daemon=True)
+    thread.start()
+    try:
+        render(
+            BrowserRenderer(settings()),
+            f"{site}/ws.html?target=ws://127.0.0.1:{port}/",
+            VIEWPORTS[:1],
+        )
+        time.sleep(0.3)
+    finally:
+        stop.set()
+        listener.close()
+        thread.join(timeout=2)
+    assert accepted == []
 
 
 def test_navigation_timeout_is_reported(site: str) -> None:

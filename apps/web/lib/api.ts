@@ -829,6 +829,17 @@ async function decode<T>(response: Response, method?: string): Promise<T> {
     // stale or misrouted. It must not be presented as a job disappearing
     // after it was created.
     const routeMissing = response.status === 404 && method?.toUpperCase() === "POST";
+    // The Next proxy returns a plain 5xx page when the API process is down.
+    // A structured API 5xx keeps its own error envelope and message below.
+    const serverUnavailable =
+      !envelope?.error && response.status >= 500 && response.status <= 504;
+    if (serverUnavailable) {
+      throw new ApiError(
+        "API_UNAVAILABLE",
+        response.status,
+        "The analysis server is unavailable. Start or restart the API and try again.",
+      );
+    }
     const code = routeMissing
       ? "API_ROUTE_NOT_FOUND"
       : (envelope?.error?.code ?? `HTTP_${response.status}`);
@@ -970,6 +981,8 @@ export function errorMessage(code: string, fallback?: string): string {
   switch (code) {
     case "NETWORK_ERROR":
       return "Cannot reach the analysis server. Start the API and try again.";
+    case "API_UNAVAILABLE":
+      return "The analysis server is unavailable. Start or restart the API and try again.";
     case "TARGET_BLOCKED":
       return "That address points to a private or internal network. Only public websites can be analysed.";
     case "UNSUPPORTED_INPUT":
@@ -990,6 +1003,10 @@ export function errorMessage(code: string, fallback?: string): string {
       return "The capture is not ready yet.";
     case "INGESTION_FAILED":
       return "The capture failed.";
+    case "TOO_MANY_REQUESTS":
+      return "Too many requests. Wait a moment and try again.";
+    case "REQUEST_TOO_LARGE":
+      return "The upload is too large. Use a ZIP up to 20 MB or an image up to 5 MB.";
     case "UNSUPPORTED_IMAGE":
       return "That file is not a supported image. Use a PNG, JPEG or WebP screenshot.";
     case "IMAGE_INVALID":

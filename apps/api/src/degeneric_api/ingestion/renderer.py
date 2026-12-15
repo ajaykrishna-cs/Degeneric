@@ -1,9 +1,10 @@
 """Playwright rendering service.
 
 One job gets one isolated Chromium instance. Each viewport gets a fresh
-browser context, so cookies, storage and service workers never leak between
-the desktop and mobile captures. The browser is closed in ``finally`` even
-when navigation fails.
+browser context, so cookies and storage never leak between the desktop and
+mobile captures. Service Workers are disabled and WebSocket connections are
+refused so the route-level URL checks see all browser network traffic. The
+browser is closed in ``finally`` even when navigation fails.
 
 Timeouts are explicit. The page is never awaited until "network idle": many
 sites keep long-lived connections open. Instead the render waits for
@@ -166,7 +167,11 @@ class BrowserRenderer:
         if not self.settings.allow_private_network:
             args.append(f"--host-resolver-rules={self.guard.host_resolver_rule(target)}")
         try:
-            return playwright.chromium.launch(headless=True, args=args)
+            return playwright.chromium.launch(
+                headless=True,
+                args=args,
+                chromium_sandbox=self.settings.chromium_sandbox,
+            )
         except PlaywrightError as exc:
             logger.error("browser_launch_failed", exc_info=exc)
             raise RenderFailedError(
@@ -185,6 +190,10 @@ class BrowserRenderer:
             color_scheme="light",
             reduced_motion="reduce",
             ignore_https_errors=False,
+            # Playwright request routes do not see page requests handled by a
+            # Service Worker. Block them so every network request goes through
+            # the URL guard.
+            service_workers="block",
         )
 
     def _capture(self, browser: Browser, target: SafeTarget, viewport: Viewport) -> ViewportRender:
@@ -205,6 +214,9 @@ class BrowserRenderer:
         context = self._new_context(browser, viewport)
         try:
             context.route("**/*", guard_request)
+            # WebSocket traffic is not part of context.route(). Do not connect
+            # to any WebSocket destination; the capture flow never needs one.
+            context.route_web_socket(lambda _url: True, self._block_websocket)
             page = context.new_page()
             page.set_default_timeout(timeout)
             page.set_default_navigation_timeout(timeout)
@@ -348,6 +360,10 @@ class BrowserRenderer:
             raise RenderFailedError("The page screenshot was not a valid image.")
         truncated = bool(height) and content_height > height
         return data, image_width, image_height, truncated
+
+    @staticmethod
+    def _block_websocket(websocket: Any) -> None:
+        websocket.close()
 
     @staticmethod
     def _close_extra_page(main_page: Page) -> Callable[[Page], None]:

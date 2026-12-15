@@ -17,7 +17,11 @@ from degeneric_api.api.routes import (
 from degeneric_api.config import Settings, get_settings
 from degeneric_api.core.errors import register_exception_handlers
 from degeneric_api.core.logging import setup_logging
-from degeneric_api.core.middleware import RequestContextMiddleware
+from degeneric_api.core.middleware import (
+    RateLimitMiddleware,
+    RequestBodyLimitMiddleware,
+    RequestContextMiddleware,
+)
 from degeneric_api.ingestion.service import IngestionService
 from degeneric_api.screenshot.service import ScreenshotService
 
@@ -43,6 +47,10 @@ def create_app(
     """Build the app. Tests call this with their own settings and services."""
     current = settings or get_settings()
     setup_logging(current.log_level)
+    if current.is_production and current.allow_private_network:
+        logger.warning("allow_private_network_enabled_in_production")
+    if current.is_production and not current.chromium_sandbox:
+        logger.warning("chromium_sandbox_disabled_in_production")
     service = ingestion_service or IngestionService(current)
     shots = screenshot_service or ScreenshotService(current)
 
@@ -68,6 +76,18 @@ def create_app(
     # tests: routes that depend on settings get this object.
     app.dependency_overrides[get_settings] = lambda: current
 
+    # Order matters: RequestContext is outermost, then CORS so error responses
+    # keep CORS headers, then the rate limit, then the body limit next to the app.
+    app.add_middleware(
+        RequestBodyLimitMiddleware,
+        max_bytes=current.max_request_body_mb * 1024 * 1024,
+    )
+    app.add_middleware(
+        RateLimitMiddleware,
+        max_requests=current.rate_limit_requests,
+        window_seconds=current.rate_limit_window_seconds,
+        trust_proxy_headers=current.trust_proxy_headers,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=current.cors_origin_list,
