@@ -65,6 +65,31 @@ export default function HomePage() {
             apart. Each one cites the findings behind it and the research it applies.
           </p>
         </section>
+
+        <section className="mt-24 max-w-3xl border-t border-line pt-8">
+          <h2 className="font-serif text-3xl leading-tight text-ink">Run locally</h2>
+          <p className="mt-4 text-ink-soft">
+            Degeneric runs on Windows with one setup command. Bun, uv and Playwright
+            Chromium are checked, dependencies are installed, and the app starts locally.
+          </p>
+          <pre className="mt-5 overflow-x-auto border border-line bg-paper-deep/50 px-4 py-4 font-mono text-xs leading-relaxed text-ink-soft">
+            <code>{`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\launcher\\install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\launcher\\start.ps1`}</code>
+          </pre>
+          <p className="mt-4 text-ink-soft">
+            The app runs at <span className="font-mono text-sm">http://127.0.0.1:3000</span>. See
+            the{" "}
+            <a
+              href="https://github.com/ajaykrishna-cs/Degeneric/blob/main/docs/LOCAL_SETUP.md"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="text-ink underline decoration-line underline-offset-4 transition-colors hover:text-accent"
+            >
+              local setup guide
+            </a>{" "}
+            for requirements, stop commands and troubleshooting.
+          </p>
+        </section>
       </main>
     </div>
   );
