@@ -2,7 +2,7 @@
 # The Next.js app lives in a subfolder of the repository.
 [build]
   base = "apps/web"
-  command = "npm ci && npm run build"
+  command = "npm install && npm run build"
   publish = ".next"
 
 [build.environment]
