@@ -2,12 +2,21 @@
 # The Next.js app lives in a subfolder of the repository.
 [build]
   base = "apps/web"
-  command = "npm install && npm run build"
+  command = "npm install --workspaces=false && npm run build"
   publish = ".next"
 
 [build.environment]
   NODE_VERSION = "22"
   NEXT_TELEMETRY_DISABLED = "1"
+  NPM_FLAGS = "--workspaces=false"
+
+# Install dependencies inside apps/web, not in the root workspace. The root
+# package.json declares workspaces, so a plain `npm install` hoists `next` to the
+# repository root. next.config.ts pins outputFileTracingRoot to apps/web, so the
+# standalone trace excludes root node_modules and the server function bundle has
+# no next package (runtime error: Cannot find module
+# 'next/dist/server/lib/start-server.js'). --workspaces=false keeps next inside
+# apps/web/node_modules so it is included in the function bundle.
 
 # Netlify applies its OpenNext Next.js adapter automatically at build time.
 # Do not add [[plugins]] or pin @netlify/plugin-nextjs; that opts into the

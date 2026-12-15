@@ -31,13 +31,21 @@ Netlify origin through `CORS_ORIGINS`.
 Files that configure Netlify:
 
 - `netlify.toml` (repository root): base directory `apps/web`, command
-  `npm ci && npm run build`, publish directory `.next`, and Node.js `22`. Netlify detects
-  Next.js 15 and automatically applies its OpenNext adapter during the build. Do not add
-  a `[[plugins]]` entry or put `@netlify/plugin-nextjs` in `package.json`: Netlify's
-  documentation says an explicit plugin entry reverts the site to the legacy plugin
-  system and opts out of automatic adapter updates.
-- `apps/web/package-lock.json`: used by `npm ci`. This file is currently untracked; commit
-  it before the first Netlify build.
+  `npm install --workspaces=false && npm run build`, publish directory `.next`, Node.js
+  `22`, and `NPM_FLAGS = "--workspaces=false"`. Netlify detects Next.js 15 and
+  automatically applies its OpenNext adapter during the build. Do not add a `[[plugins]]`
+  entry or put `@netlify/plugin-nextjs` in `package.json`: Netlify's documentation says
+  an explicit plugin entry reverts the site to the legacy plugin system and opts out of
+  automatic adapter updates.
+  - **Why `--workspaces=false`:** the root `package.json` declares `apps/web` as an npm
+    workspace. A plain `npm install` in `apps/web` hoists `next` to the repository root
+    `node_modules`. Because `outputFileTracingRoot` is pinned to `apps/web`, Next.js
+    excludes that hoisted `node_modules` from `.next/standalone`, so the Netlify server
+    function bundle has no `next` package and crashes at runtime with
+    `Cannot find module 'next/dist/server/lib/start-server.js'`. The flag installs
+    dependencies in `apps/web/node_modules`, inside the trace root and the function
+    bundle.
+- `apps/web/package-lock.json`: used by `npm install` in `apps/web`.
 - `apps/web/next.config.ts`:
   - keeps `output: "standalone"` conditional on `NEXT_STANDALONE=1`; Netlify never needs
     it, so **leave `NEXT_STANDALONE` unset**. The Windows build still sets it.
@@ -374,6 +382,9 @@ Implemented in this change:
 | `bun run typecheck:web` | PASS |
 | `bun run test:web` | PASS (14 files, 95 tests; local Bun needed `--linker=hoisted` to match CI) |
 | `bun run build:web` | PASS (14 routes, no standalone folder) |
+| Netlify CLI 27.29.0 build with @netlify/plugin-nextjs 5.16.11: original config | Reproduced the crash; generated server handler had no `node_modules` and isolated `require.resolve('next/dist/server/lib/start-server.js')` returned `MODULE_NOT_FOUND` |
+| Netlify CLI build with `npm install --workspaces=false`: fixed config | PASS; generated server handler contains `node_modules/next/dist/server/lib/start-server.js`, and isolated `require.resolve` from `.netlify/dist/run/next.cjs` resolves Next.js 15.5.29 inside the handler |
+| `npm install --workspaces=false` lockfile check | `apps/web/package-lock.json` unchanged |
 | Production build with `NEXT_PUBLIC_API_BASE_URL=https://api.example.com` and no `API_PROXY_TARGET` | PASS; URL inlined in a client chunk; 0 references to `127.0.0.1` in `.next/routes-manifest.json` |
 | `uv lock --check` | PASS |
 | `uv sync --locked --no-dev` in a staged copy of the Docker build inputs | PASS; `degeneric_api` and `degeneric_schemas` import from the fresh environment |
