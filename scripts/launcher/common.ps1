@@ -1,7 +1,7 @@
 #requires -Version 5.1
 <#
     Shared helpers for the Degeneric Windows local launcher scripts.
-    This file is dot-sourced by install.ps1, start.ps1, stop.ps1 and status.ps1.
+    This file is dot-sourced by install.ps1, start.ps1, stop.ps1, status.ps1 and open.ps1.
 #>
 
 Set-StrictMode -Version Latest
@@ -366,6 +366,57 @@ function Stop-OwnedProcessTree {
         Start-Sleep -Milliseconds 200
     }
     return (-not (Get-Process -Id $pidValue -ErrorAction SilentlyContinue))
+}
+
+function Get-DegenericDesktopDir {
+    if ($env:DEGENERIC_DESKTOP_DIR -and $env:DEGENERIC_DESKTOP_DIR.Trim()) {
+        return [System.IO.Path]::GetFullPath($env:DEGENERIC_DESKTOP_DIR.Trim())
+    }
+    $desktop = [Environment]::GetFolderPath("Desktop")
+    if (-not $desktop -or -not $desktop.Trim()) {
+        if (-not $env:USERPROFILE) { throw "The current user's Desktop folder was not found." }
+        $desktop = Join-Path $env:USERPROFILE "Desktop"
+    }
+    return [System.IO.Path]::GetFullPath($desktop)
+}
+
+function New-DegenericDesktopShortcut {
+    <# Create the current user's "Open Degeneric" desktop shortcut. The shortcut
+       runs open.ps1 without administrator rights and quotes the script path
+       so installation folders with spaces work. #>
+    param([string]$RepoRoot)
+    $openScript = Join-Path $RepoRoot "scripts\launcher\open.ps1"
+    if (-not (Test-Path -LiteralPath $openScript)) {
+        throw "The launcher helper was not found at $openScript."
+    }
+    $desktopDir = Get-DegenericDesktopDir
+    if (-not (Test-Path -LiteralPath $desktopDir)) {
+        New-Item -ItemType Directory -Force -Path $desktopDir | Out-Null
+    }
+    $shortcutPath = Join-Path $desktopDir "Open Degeneric.lnk"
+    $psExe = Join-Path $PSHOME "powershell.exe"
+    if (-not (Test-Path -LiteralPath $psExe)) { $psExe = Join-Path $PSHOME "pwsh.exe" }
+    if (-not (Test-Path -LiteralPath $psExe)) { $psExe = "powershell.exe" }
+    $arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $openScript + '"'
+    $shell = $null
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($shortcutPath)
+        $shortcut.TargetPath = $psExe
+        $shortcut.Arguments = $arguments
+        $shortcut.WorkingDirectory = $RepoRoot
+        $shortcut.Description = "Open Degeneric"
+        $shortcut.Save()
+    }
+    finally {
+        if ($shell) {
+            try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($shell) } catch { }
+        }
+    }
+    if (-not (Test-Path -LiteralPath $shortcutPath)) {
+        throw "The desktop shortcut was not created at $shortcutPath."
+    }
+    return $shortcutPath
 }
 
 function Test-BrowserInstall {

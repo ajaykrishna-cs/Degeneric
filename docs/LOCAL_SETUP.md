@@ -47,14 +47,19 @@ The script:
      when the browser check fails (it asks before the download);
    - checks that the API packages import and that Chromium launches.
 5. Starts the FastAPI backend and the Next.js frontend.
-6. Opens the default browser at `http://127.0.0.1:3000/` after the app is
+6. Creates an **Open Degeneric** shortcut on the current user's desktop. The
+   shortcut opens the app in the default browser. If the app is stopped, it
+   starts the app with the launcher first. If the app is already running, it
+   opens the existing app. No administrator rights are needed.
+7. Opens the default browser at `http://127.0.0.1:3000/` after the app is
    ready.
-7. Prints the app address, installation directory, update command and stop
+8. Prints the app address, installation directory, update command and stop
    command, or a clear failure message.
 
 For scripted use, set `DEGENERIC_NO_BROWSER=1` before the command to skip
 opening the browser. Set `DEGENERIC_INSTALL_DIR` to use a different
-installation directory.
+installation directory. Set `DEGENERIC_DESKTOP_DIR` to put the shortcut in a
+different folder.
 
 ## Local source checkout setup
 
@@ -96,6 +101,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\
 
 If Degeneric is already running, `start.ps1` does not start duplicate
 processes. It shows the existing address and opens the browser.
+
+The **Open Degeneric** desktop shortcut runs `open.ps1`. It opens the existing
+app when Degeneric is running. When Degeneric is stopped, it runs `start.ps1`
+without opening a browser, waits for readiness, then opens the browser.
+Repeated shortcut clicks do not start duplicate servers. If startup fails, a
+dialog shows the error and the details are written to
+`logs\launcher\open.log`.
 
 ## Checking status
 

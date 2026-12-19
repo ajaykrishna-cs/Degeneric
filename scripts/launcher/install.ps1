@@ -170,6 +170,7 @@ if (-not $LocalLauncher) {
         Write-Host "  App:         http://127.0.0.1:3000/"
         Write-Host "  API:         http://127.0.0.1:8000/health"
         Write-Host "  Install dir: $installDir"
+        Write-Host "  Desktop:     Open Degeneric shortcut"
         Write-Host "  Logs:        $(Join-Path $installDir 'logs\launcher')"
         Write-Host ""
         Write-Host "Update (stops, updates, keeps .env and starts again):" -ForegroundColor Cyan
@@ -430,12 +431,25 @@ if (-not $browserResult.Ok) {
 }
 Write-Host "  ok: Chromium $($browserResult.Version) launches"
 
+# ---------------------------------------------------------------- desktop shortcut
+
+Write-Step "Desktop shortcut"
+try {
+    $shortcutPath = New-DegenericDesktopShortcut -RepoRoot $RepoRoot
+    Write-Host "  created: $shortcutPath" -ForegroundColor Green
+}
+catch {
+    Write-Host "  warning: could not create the desktop shortcut ($($_.Exception.Message))." -ForegroundColor Yellow
+    Write-Host "  Run install.ps1 again to retry."
+}
+
 # ---------------------------------------------------------------- summary
 
 Write-Step "Setup complete"
 Write-Host "  Web app: http://127.0.0.1:3000"
 Write-Host "  API:     http://127.0.0.1:8000/health"
 Write-Host "  Logs:    $(Join-Path $RepoRoot 'logs\launcher')"
+Write-Host "  Desktop: Open Degeneric shortcut"
 Write-Host ""
 $startScript = Join-Path $RepoRoot "scripts\launcher\start.ps1"
 Write-Host "Start Degeneric with:" -ForegroundColor Cyan
